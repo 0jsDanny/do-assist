@@ -55,6 +55,29 @@ describe('causa básica mal definida', () => {
   });
 });
 
+describe('lesão e causa externa', () => {
+  const external = { circunstanciaTipo: 'nao_natural' as const, parteII: [] };
+
+  it.each(['S06.9', 'S72.0', 'T14.9', 'T81.4'])('%s como causa básica é erro', (code) => {
+    const { errors, warnings, score } = validate({ ...external, parteI: chain(line(code)) });
+    expect(errors.map((e) => e.id)).toContain(`injury-underlying-${code}`);
+    expect(warnings.map((w) => w.id)).not.toContain(`causaobito-n-${code}`);
+    expect(score).toBeLessThan(100);
+  });
+
+  it('aceita a lesão acima da causa externa', () => {
+    const parteI = chain(line('S06.9'), line('V29.9'));
+    expect(ids({ ...external, parteI }).filter((id) => id.startsWith('injury'))).toEqual([]);
+    expect(validate({ ...external, parteI }).underlyingCause.cid).toBe('V29.9');
+  });
+
+  it('com as quatro linhas ocupadas, não manda usar a linha de baixo', () => {
+    const parteI = chain(line('T79.4'), line('S36.1'), line('S27.3'), line('S22.4'));
+    const issue = validate({ ...external, parteI }).errors.find((e) => e.id === 'injury-underlying-S22.4');
+    expect(issue?.suggestion).toContain('quatro linhas');
+  });
+});
+
 describe('idade e data', () => {
   it('avisa quando a idade falta, citando o Campo 37 para mulheres', () => {
     const { warnings } = validate({ sexo: 'F', idadeValor: '' });

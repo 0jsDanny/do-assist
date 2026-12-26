@@ -23,14 +23,14 @@ Assistente para preencher e revisar a **Declaração de Óbito (DO / SIM — DAT
 
 - **A causa básica é uma estimativa.** O app aponta a última linha preenchida da Parte I e não aplica todas as regras de seleção da OMS. Confirme com um codificador antes de usar o `CAUSABAS`.
 - **Não há integração com o SIM.** O espelho e o JSON servem para conferência e transcrição.
-- **O site precisa de internet para abrir.** Ainda não há *service worker*.
-- **Municípios vêm da API do IBGE.** Se ela não responder, o nome é digitado à mão e o código do município fica em branco.
+- **A primeira visita precisa de internet.** Depois disso o app abre sem conexão. Quando há versão nova, ele avisa e só atualiza se você pedir.
+- **Municípios vêm da API do IBGE.** Sem conexão, só há lista das UFs carregadas em uma visita anterior; nas demais, o nome é digitado à mão e o código do município fica em branco.
 - **Nada é salvo.** Recarregar ou fechar a página descarta o preenchimento.
 - **Somente CID-10.** A CID-11 não é suportada.
 
 ## Privacidade
 
-O que você preenche não sai do navegador. Não há servidor próprio, cookies nem *analytics*. A única consulta externa é à API de Localidades do IBGE, que recebe apenas a sigla da UF.
+O que você preenche não sai do navegador. Não há servidor próprio, cookies nem *analytics*. A única consulta externa é à API de Localidades do IBGE, que recebe apenas a sigla da UF. Para funcionar sem internet, o navegador guarda os arquivos do app e as listas de municípios, nunca o que você preenche.
 
 O PDF e o JSON gerados contêm dados de saúde: guarde e descarte conforme a LGPD. Em computador compartilhado, use **Limpar** ao terminar.
 
@@ -66,7 +66,6 @@ As regras de validação se baseiam em:
 
 ## Roadmap
 
-- [ ] Uso sem internet (PWA com *service worker*).
 - [ ] CID-11, quando o Ministério da Saúde a adotar na Declaração de Óbito.
 
 ## Contribuir

@@ -20,11 +20,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Long diagnoses no longer push the page wider than the screen.
 - State and age-unit selects have accessible names.
 - Ill-defined underlying causes (Modification Rule A) and `I64` are now flagged.
+- An injury code (`S00`–`T98`) as underlying cause is now an error: it must be the external cause.
 - Missing age, future date of death and onset times that contradict the causal chain are reported.
 - Age limits follow the DO manual (days up to 29); age is neither asked nor exported for fetal deaths.
 - The example no longer puts cardiac arrest on line (a).
 - GitHub Pages is only published when the unit tests and the type check pass.
-- README rewritten with a limitations section; the app no longer calls itself offline-first.
+- README rewritten with a limitations section.
+- The app opens without internet after the first visit (service worker). A new version waits until you click "Atualizar".
 - Vitest 4.1.12 (development only) closes the `npm audit` advisories in `tinypool` and `@vitest/mocker`.
 - The CID-10 table gained 130 codes from the official 2019 list (e.g. `N18.1`–`N18.5`, which were suggested but missing) and marks 76 more excluded codes.
 

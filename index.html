@@ -8,8 +8,17 @@
       name="description"
       content="Assistente clínico offline-first para preenchimento e validação da Declaração de Óbito (DO / SIM — DATASUS) com tabela oficial CID-10 e privacidade LGPD 100% local."
     />
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('do-assist-theme') || 'system';
+          var d = t === 'dark' || (t === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.classList.add(d ? 'dark' : 'light');
+        } catch (e) {}
+      })();
+    </script>
   </head>
-  <body class="bg-slate-50 text-slate-900 antialiased">
+  <body class="antialiased">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

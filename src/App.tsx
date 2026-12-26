@@ -44,6 +44,7 @@ import {
 import { fetchMunicipiosByUf, type IbgeMunicipio } from '@/lib/ibge';
 import { CidAutocomplete } from '@/components/CidAutocomplete';
 import { ConfirmDiscardDialog } from '@/components/ConfirmDiscardDialog';
+import { ModeToggle } from '@/components/mode-toggle';
 import { MunicipioCombobox } from '@/components/MunicipioCombobox';
 import { OptionSelect } from '@/components/OptionSelect';
 import { PrintMirror } from '@/components/PrintMirror';
@@ -244,6 +245,7 @@ export default function App() {
                 <Printer className="size-3.5" />
                 Imprimir / PDF
               </Button>
+              <ModeToggle />
             </div>
           </div>
         </header>

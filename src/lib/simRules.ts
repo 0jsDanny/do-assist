@@ -121,6 +121,14 @@ const ILL_DEFINED_INFO: GarbageCodeInfo = {
   suggestion: 'Se houver outra doença conhecida, informe-a como causa básica, na linha abaixo.',
 };
 
+/**
+ * Chapter XIX (S00–T98) describes the injury and cannot be the underlying cause, which is
+ * the external cause (V01–Y98) — Protocolos de codificações especiais em mortalidade (MS).
+ */
+export function isInjuryCid(cid: string): boolean {
+  return /^[ST]\d\d/.test(cid.trim().toUpperCase());
+}
+
 export function findGarbageCode(cid: string): GarbageCodeInfo | null {
   const code = cid.trim().toUpperCase();
   if (!code) return null;
@@ -545,7 +553,19 @@ export function validateDoForm(
       });
     }
 
-    if (item.isUnderlying) {
+    if (item.isUnderlying && isInjuryCid(entry.c)) {
+      errors.push({
+        id: `injury-underlying-${entry.c}`,
+        severity: 'error',
+        field: item.key,
+        title: `Lesão não pode ser causa básica (${entry.c})`,
+        message: `${entry.c} (${entry.d}) descreve a natureza da lesão. A causa básica é a circunstância que a provocou.`,
+        suggestion:
+          underlyingCause.line === 'd'
+            ? 'As quatro linhas estão ocupadas: reúna lesões em uma mesma linha e informe a causa externa (V01–Y98) por último.'
+            : 'Informe a causa externa (V01–Y98) na linha abaixo das lesões.',
+      });
+    } else if (item.isUnderlying) {
       if (entry.o === 'N') {
         warnings.push({
           id: `causaobito-n-${entry.c}`,
