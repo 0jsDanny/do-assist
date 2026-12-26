@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use this software in your public health or engineering work, please cite it using the metadata below."
+type: software
+title: "do-assist"
+authors:
+  - name: "Daniel"
+    alias: "0jsDanny"
+repository-code: "https://github.com/0jsDanny/do-assist"
+url: "https://0jsdanny.github.io/do-assist/"
+license: "MIT"
+version: "0.1.0"
+date-released: "2026-12-26"
+keywords:
+  - datasus
+  - sim
+  - cid-10
+  - public-health
+  - saude-publica
+  - sus
+  - lgpd
+  - offline-first

@@ -1,0 +1,28 @@
+name: Bug report
+description: Report a bug or clinical rule issue in do-assist
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please **never** submit real patient data or DO numbers in public issues. Use synthetic examples only.
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: What happened and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to Reproduce
+      description: Minimal synthetic inputs (age, sex, CID-10 codes)
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser & OS
+      placeholder: "e.g. Chrome 131, Windows 11"

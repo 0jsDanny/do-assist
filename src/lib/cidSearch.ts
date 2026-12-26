@@ -1,0 +1,267 @@
+import type { CidEntry, Sexo } from '../types/sim';
+
+export function normalizeText(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9.\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Curated PT-BR clinical synonyms & acronyms sourced from Apêndice C
+ * of the MS/SVSA 2024 Course Workbook ("Codificação da Causa Básica do Óbito — CID-10").
+ */
+export const CLINICAL_SYNONYMS: Record<string, string[]> = {
+  // Cardiovascular
+  aaa: ['aneurisma da aorta abdominal', 'i71.3', 'i71.4'],
+  ait: ['ataque isquemico transitorio', 'g45'],
+  avc: ['acidente vascular cerebral', 'i64', 'i63', 'i61'],
+  ave: ['acidente vascular cerebral', 'i64', 'i63', 'i61'],
+  avch: ['hemorragia intracerebral', 'i61'],
+  avci: ['infarto cerebral', 'i63'],
+  bavt: ['bloqueio atrioventricular completo', 'i44.2'],
+  dac: ['doenca isquemica do coracao', 'i25'],
+  derrame: ['acidente vascular cerebral', 'hemorragia intracerebral', 'i61', 'i64'],
+  dic: ['doenca isquemica do coracao', 'i25'],
+  fa: ['fibrilacao atrial', 'i48'],
+  has: ['hipertensao', 'i10', 'i11', 'i12', 'i13'],
+  hipertensao: ['hipertensao', 'i10', 'i11'],
+  iam: ['infarto agudo miocardio', 'i21'],
+  infarto: ['infarto agudo miocardio', 'i21'],
+  ic: ['insuficiencia cardiaca', 'i50'],
+  icc: ['insuficiencia cardiaca', 'i50'],
+  ico: ['insuficiencia coronariana', 'i24', 'i25'],
+  pcr: ['parada cardiaca', 'i46'],
+  parada: ['parada cardiaca', 'i46'],
+  tep: ['embolia pulmonar', 'i26'],
+  tvp: ['trombose venosa profunda', 'flebite e tromboflebite', 'i80', 'i82'],
+  mav: ['malformacao arteriovenosa', 'q28', 'q27'],
+
+  // Respiratório
+  asma: ['asma', 'j45', 'j46'],
+  bcp: ['broncopneumonia', 'j18.0'],
+  dpoc: ['doenca pulmonar obstrutiva cronica', 'j44'],
+  eap: ['edema pulmonar', 'j81'],
+  'edema agudo': ['edema pulmonar', 'j81'],
+  enfisema: ['enfisema', 'j43', 'j44'],
+  pac: ['pneumonia', 'j18', 'j15'],
+  pav: ['pneumonia', 'j18', 'j15'],
+  pneumonia: ['pneumonia', 'j18', 'j15'],
+  sara: ['desconforto respiratorio', 'j80'],
+  srag: ['sindrome respiratoria aguda', 'j80', 'j18', 'u07'],
+
+  // Infeccioso / Epidemiologia Brasil
+  aids: ['imunodeficiencia humana', 'b20', 'b24'],
+  bk: ['tuberculose', 'a15', 'a16'],
+  covid: ['covid', 'u07.1', 'u07.2'],
+  dda: ['diarreia e gastroenterite', 'a09'],
+  dengue: ['a97.2', 'a97.1', 'a97.0', 'a97.9', 'dengue'],
+  geca: ['gastroenterite', 'a09'],
+  hiv: ['virus da imunodeficiencia humana', 'b20', 'b21', 'b22', 'b24'],
+  mh: ['hanseniase', 'a30'],
+  sepse: ['sepse', 'septicemia', 'a41', 'a40'],
+  sepsis: ['sepse', 'septicemia', 'a41', 'a40'],
+  'choque septico': ['sepse', 'a41.9', 'r57.2'],
+  sirs: ['sepse', 'a41', 'r65'],
+  tb: ['tuberculose', 'a15', 'a16'],
+  tbc: ['tuberculose', 'a15', 'a16'],
+  tuberculose: ['tuberculose', 'a15', 'a16'],
+  zika: ['zika', 'a92.5'],
+
+  // Metabólico / Renal / Hematológico / Autoimune
+  civd: ['coagulacao intravascular disseminada', 'd65'],
+  dm: ['diabetes mellitus', 'e10', 'e11', 'e14'],
+  dm1: ['diabetes mellitus insulino', 'e10'],
+  dmid: ['diabetes mellitus insulino', 'e10'],
+  dm2: ['diabetes mellitus nao insulino', 'e11'],
+  dmnid: ['diabetes mellitus nao insulino', 'e11'],
+  diabetes: ['diabetes mellitus', 'e11', 'e14'],
+  drc: ['doenca renal cronica', 'insuficiencia renal cronica', 'n18'],
+  gnda: ['sindrome nefritica aguda', 'n00'],
+  ira: ['insuficiencia renal aguda', 'n17'],
+  irc: ['insuficiencia renal cronica', 'doenca renal cronica', 'n18'],
+  itu: ['infeccao trato urinario', 'n39.0'],
+  les: ['lupus eritematoso sistemico', 'm32'],
+  nta: ['necrose tubular aguda', 'n17.0'],
+  pti: ['purpura trombocitopenica idiopatica', 'd69.3'],
+
+  // Digestivo
+  cirrose: ['cirrose', 'fibrose e cirrose do figado', 'k74', 'k70.3'],
+  hda: ['hemorragia gastrointestinal', 'k92.2', 'k25', 'i85.0'],
+  'hemorragia digestiva': ['hemorragia gastrointestinal', 'hematemese', 'melena', 'k92.2'],
+  rcu: ['colite ulcerativa', 'k51'],
+  ugd: ['ulcera gastrica', 'ulcera duodenal', 'k25', 'k26', 'k27'],
+
+  // Materno-infantil / Perinatal
+  dheg: ['hipertensao', 'pre-eclampsia', 'eclampsia', 'o14', 'o15'],
+  dmh: ['desconforto respiratorio do recem-nascido', 'p22.0'],
+  dpp: ['descolamento prematuro da placenta', 'o45'],
+  eclampsia: ['eclampsia', 'o15'],
+  hellp: ['sindrome hellp', 'o14.2'],
+  ofiu: ['morte fetal', 'p95'],
+  rciu: ['crescimento fetal lento', 'p05'],
+  salam: ['aspiracao neonatal de meconio', 'p24.0'],
+  sfa: ['sofrimento fetal', 'p20'],
+  shg: ['hipertensao gestacional', 'o13', 'o14', 'o15'],
+
+  // Neurológico / Oncológico
+  alzheimer: ['alzheimer', 'g30'],
+  ca: ['neoplasia maligna'],
+  cancer: ['neoplasia maligna', 'c80.9'],
+  ela: ['doenca do neuronio motor', 'g12.2'],
+  hic: ['hipertensao intracraniana', 'g93.2'],
+  leucemia: ['leucemia', 'c91', 'c92', 'c95'],
+  linfoma: ['linfoma', 'c81', 'c82', 'c83', 'c85'],
+  lla: ['leucemia linfoblastica aguda', 'c91.0'],
+  lma: ['leucemia mieloide aguda', 'c92.0'],
+  neo: ['neoplasia maligna', 'c'],
+  parkinson: ['parkinson', 'g20'],
+
+  // Causas Externas
+  acidente: ['acidente', 'v01', 'v89', 'w19'],
+  afogamento: ['afogamento', 'w65', 'w69', 'w74', 'x71'],
+  atropelamento: ['pedestre', 'v01', 'v02', 'v03', 'v04', 'v09'],
+  enforcamento: ['enforcamento', 'x70', 'w75', 'y20'],
+  fab: ['objeto cortante', 'x78', 'x99', 'w26'],
+  faf: ['arma de fogo', 'w32', 'w33', 'w34', 'x72', 'x73', 'x74', 'x93', 'x94', 'x95'],
+  homicidio: ['agressao', 'x85', 'x95', 'y09'],
+  paf: ['arma de fogo', 'w32', 'w33', 'w34', 'x72', 'x73', 'x74', 'x93', 'x94', 'x95'],
+  suicidio: ['autoprovocada', 'x60', 'x70', 'x84'],
+  tce: ['traumatismo intracraniano', 's06'],
+  trm: ['traumatismo da medula espinal', 's14', 's24', 's34'],
+};
+
+export interface IndexedCidEntry {
+  entry: CidEntry;
+  codeNorm: string;
+  codeCompact: string;
+  descNorm: string;
+}
+
+export function buildCidIndex(entries: CidEntry[]): IndexedCidEntry[] {
+  return entries.map((entry) => {
+    const codeNorm = normalizeText(entry.c);
+    return {
+      entry,
+      codeNorm,
+      codeCompact: codeNorm.replace(/\./g, ''),
+      descNorm: normalizeText(entry.d),
+    };
+  });
+}
+
+export interface CidSearchOptions {
+  limit?: number;
+  sexo?: Sexo;
+}
+
+export function searchCid10(
+  entries: CidEntry[] | IndexedCidEntry[],
+  query: string,
+  options: CidSearchOptions = {},
+): CidEntry[] {
+  const limit = options.limit ?? 15;
+  const qNorm = normalizeText(query);
+  if (!qNorm) return [];
+
+  const qCompact = qNorm.replace(/\./g, '');
+  const tokens = qNorm.split(' ').filter(Boolean);
+  const indexed: IndexedCidEntry[] =
+    entries.length > 0 && 'entry' in entries[0]
+      ? (entries as IndexedCidEntry[])
+      : buildCidIndex(entries as CidEntry[]);
+
+  const synPhrases: string[] = [];
+  const synCodePrefixes: string[] = [];
+  const directSyns = CLINICAL_SYNONYMS[qNorm];
+  const allMatchedKeys = directSyns ? [qNorm] : Object.keys(CLINICAL_SYNONYMS).filter((k) => tokens.includes(k));
+
+  for (const key of allMatchedKeys) {
+    for (const target of CLINICAL_SYNONYMS[key]) {
+      if (/^[a-z]\d{0,2}(\.\d)?$/.test(target)) {
+        synCodePrefixes.push(target.replace(/\./g, ''));
+      } else {
+        synPhrases.push(normalizeText(target));
+      }
+    }
+  }
+
+  const scored: Array<{ entry: CidEntry; score: number }> = [];
+  const looksLikeCode = /^[a-z]\d{1,3}(\.?\d)?$/.test(qNorm);
+
+  for (const item of indexed) {
+    let score = 0;
+
+    if (item.codeNorm === qNorm || item.codeCompact === qCompact) {
+      score += 1000;
+    } else if (item.codeCompact.startsWith(qCompact) && looksLikeCode) {
+      score += 700 - (item.codeCompact.length - qCompact.length) * 15;
+    }
+
+    if (synCodePrefixes.length > 0) {
+      for (const prefix of synCodePrefixes) {
+        if (item.codeCompact === prefix) {
+          score += 540;
+          break;
+        }
+        if (item.codeCompact.startsWith(prefix)) {
+          score += 430;
+          break;
+        }
+      }
+    }
+
+    if (synPhrases.length > 0) {
+      for (const phrase of synPhrases) {
+        if (item.descNorm.includes(phrase)) {
+          score += 360;
+          break;
+        }
+      }
+    }
+
+    if (item.descNorm === qNorm) {
+      score += 600;
+    } else if (item.descNorm.startsWith(qNorm)) {
+      score += 300;
+    } else if (tokens.every((t) => item.descNorm.includes(t) || item.codeCompact.includes(t.replace(/\./g, '')))) {
+      score += 180 + tokens.length * 25;
+      if (tokens.length > 1 && item.descNorm.includes(qNorm)) {
+        score += 100;
+      }
+    }
+
+    if (score === 0) continue;
+
+    // Favor non-deprecated codes and codes valid as underlying cause
+    if (!item.entry.dep) {
+      score += 20;
+    } else {
+      score -= 80;
+    }
+    if (item.entry.o !== 'N') {
+      score += 8;
+    }
+
+    // Demote sex-incompatible codes when patient sex is already known
+    if (
+      (options.sexo === 'M' || options.sexo === 'F') &&
+      item.entry.s !== '' &&
+      item.entry.s !== options.sexo
+    ) {
+      score -= 120;
+    }
+
+    scored.push({ entry: item.entry, score });
+  }
+
+  scored.sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score;
+    return a.entry.c.localeCompare(b.entry.c);
+  });
+
+  return scored.slice(0, limit).map((s) => s.entry);
+}

@@ -1,0 +1,19 @@
+name: Feature or clinical rule request
+description: Suggest a new SIM rule, medical synonym, or UX improvement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Clinical or Workflow Need
+      description: What difficulty in filling out the DO does this address?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe the rule, synonym, UI flow, or reference guideline (e.g., Manual da DO MS/SVSA).
+    validations:
+      required: true
