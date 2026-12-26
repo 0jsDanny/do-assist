@@ -1,9 +1,24 @@
-import { useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Search, X } from 'lucide-react';
-import type { CausalLine, CidEntry, Sexo } from '../types/sim';
-import type { IndexedCidEntry } from '../lib/cidSearch';
-import { searchCid10 } from '../lib/cidSearch';
-import { findGarbageCode } from '../lib/simRules';
+import { useMemo, useState } from 'react';
+import { AlertTriangle, ChevronsUpDown, X } from 'lucide-react';
+import type { CausalLine, CidEntry, Sexo } from '@/types/sim';
+import type { IndexedCidEntry } from '@/lib/cidSearch';
+import { searchCid10 } from '@/lib/cidSearch';
+import { findGarbageCode } from '@/lib/simRules';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@/components/ui/command';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
 interface CidAutocompleteProps {
   id: string;
@@ -22,7 +37,7 @@ export function CidAutocomplete({
   id,
   label,
   sublabel,
-  placeholder = 'Ex.: IAM, AVC, DPOC, sepse, pneumonia ou I21.9...',
+  placeholder = 'Buscar CID-10, termo ou sigla (IAM, AVC, DPOC)...',
   value,
   onChange,
   index,
@@ -30,189 +45,190 @@ export function CidAutocomplete({
   isUnderlying = false,
   onRemove,
 }: CidAutocompleteProps) {
-  const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
-  const blurTimer = useRef<number | null>(null);
+  const [search, setSearch] = useState('');
 
   const results = useMemo(() => {
-    const term = open ? query || value.cid || value.descricao : '';
+    const term = search.trim() || value.cid || value.descricao;
     if (!term.trim()) return [];
-    return searchCid10(index, term, { limit: 10, sexo });
-  }, [index, open, query, value.cid, value.descricao, sexo]);
+    return searchCid10(index, term, { limit: 12, sexo });
+  }, [index, search, value.cid, value.descricao, sexo]);
 
   const garbage = isUnderlying && value.cid ? findGarbageCode(value.cid) : null;
 
-  const handleSelect = (entry: CidEntry) => {
+  const handleSelectEntry = (entry: CidEntry) => {
     onChange({
       ...value,
       cid: entry.c,
       descricao: entry.d,
     });
-    setQuery('');
+    setSearch('');
+    setOpen(false);
+  };
+
+  const handleSelectFreeText = (text: string) => {
+    onChange({
+      ...value,
+      cid: '',
+      descricao: text.trim(),
+    });
+    setSearch('');
     setOpen(false);
   };
 
   const handleClear = () => {
     onChange({ cid: '', descricao: '', tempo: '' });
-    setQuery('');
+    setSearch('');
   };
 
-  const displayText = open ? query : value.cid ? `${value.cid} — ${value.descricao}` : value.descricao;
+  const triggerText = value.cid
+    ? `${value.cid} — ${value.descricao}`
+    : value.descricao || placeholder;
 
   return (
-    <div
-      className={`rounded-xl border p-3.5 transition-colors ${
-        isUnderlying
-          ? 'border-teal-500 bg-teal-50/40 ring-1 ring-teal-500/30'
-          : 'border-slate-200 bg-white'
-      }`}
-    >
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <label htmlFor={id} className="text-sm font-semibold text-slate-800">
-            {label}
-          </label>
-          {sublabel && <span className="text-xs text-slate-500">{sublabel}</span>}
-          {isUnderlying && (
-            <span className="rounded-full bg-teal-600 px-2 py-0.5 text-[11px] font-medium text-white">
-              Causa básica provável
-            </span>
-          )}
-          {garbage && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">
-              <AlertTriangle className="h-3 w-3" />
-              Revisar
-            </span>
+    <Card size="sm" className={isUnderlying ? 'ring-2 ring-primary/40' : undefined}>
+      <CardContent className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Label htmlFor={id} className="font-semibold">
+              {label}
+            </Label>
+            {sublabel && <span className="text-xs text-muted-foreground">{sublabel}</span>}
+            {isUnderlying && <Badge variant="default">Causa básica provável</Badge>}
+            {garbage && (
+              <Badge variant="outline">
+                <AlertTriangle className="size-3" />
+                Revisar
+              </Badge>
+            )}
+          </div>
+          {onRemove && (
+            <Button type="button" variant="ghost" size="xs" onClick={onRemove}>
+              Remover
+            </Button>
           )}
         </div>
-        {onRemove && (
-          <button
-            type="button"
-            onClick={onRemove}
-            className="text-xs text-slate-400 hover:text-rose-600"
-            aria-label={`Remover ${label}`}
-          >
-            Remover
-          </button>
-        )}
-      </div>
 
-      <div className="grid gap-2.5 sm:grid-cols-[1fr_140px]">
-        <div className="relative">
-          <Search className="pointer-events-none absolute top-2.5 left-3 h-4 w-4 text-slate-400" />
-          <input
-            id={id}
-            type="text"
-            autoComplete="off"
-            value={displayText}
-            placeholder={placeholder}
-            onFocus={() => {
-              if (blurTimer.current) window.clearTimeout(blurTimer.current);
-              setQuery(value.cid ? value.cid : value.descricao);
-              setOpen(true);
-            }}
-            onBlur={() => {
-              blurTimer.current = window.setTimeout(() => {
-                setOpen(false);
-                if (query.trim() && !value.cid) {
-                  onChange({ ...value, descricao: query.trim() });
+        <div className="grid gap-2.5 sm:grid-cols-[1fr_160px]">
+          <div className="flex items-center gap-1.5">
+            <Popover open={open} onOpenChange={setOpen}>
+              <PopoverTrigger
+                render={
+                  <Button
+                    id={id}
+                    type="button"
+                    variant="outline"
+                    role="combobox"
+                    aria-expanded={open}
+                    className="h-9 min-w-0 flex-1 justify-between font-normal"
+                  />
                 }
-              }, 160);
-            }}
-            onChange={(e) => {
-              const next = e.target.value;
-              setQuery(next);
-              setOpen(true);
-              if (!next.trim()) {
-                onChange({ ...value, cid: '', descricao: '' });
-              } else if (value.cid && next !== value.cid) {
-                onChange({ ...value, cid: '', descricao: next });
-              }
-            }}
-            className="w-full rounded-lg border border-slate-300 bg-white py-2 pr-9 pl-9 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20 focus:outline-none"
-          />
-          {(value.cid || value.descricao || query) && (
-            <button
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={handleClear}
-              className="absolute top-2.5 right-2.5 text-slate-400 hover:text-slate-700"
-              aria-label="Limpar linha"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          )}
+              >
+                <span className={`truncate ${!value.cid && !value.descricao ? 'text-muted-foreground' : ''}`}>
+                  {triggerText}
+                </span>
+                <ChevronsUpDown className="ml-2 size-4 shrink-0 text-muted-foreground" />
+              </PopoverTrigger>
+              <PopoverContent align="start" className="w-[min(560px,calc(100vw-2rem))] p-0">
+                <Command shouldFilter={false}>
+                  <CommandInput
+                    value={search}
+                    onValueChange={setSearch}
+                    placeholder="Código (I21.9), doença ou sigla (IAM, AVCH, DHEG)..."
+                  />
+                  <CommandList>
+                    <CommandEmpty>
+                      {search.trim()
+                        ? 'Nenhuma subcategoria CID-10 encontrada.'
+                        : 'Digite um código, diagnóstico ou sigla clínica.'}
+                    </CommandEmpty>
 
-          {open && results.length > 0 && (
-            <ul
-              role="listbox"
-              className="absolute z-30 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg"
-            >
-              {results.map((entry) => {
-                const sexConflict = (sexo === 'M' || sexo === 'F') && entry.s && entry.s !== sexo;
-                const entryGarbage = findGarbageCode(entry.c);
-                return (
-                  <li key={entry.c}>
-                    <button
-                      type="button"
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        handleSelect(entry);
-                      }}
-                      className="flex w-full items-start justify-between gap-2 px-3 py-2 text-left text-sm hover:bg-teal-50"
-                    >
-                      <div className="min-w-0">
-                        <span className="font-mono font-semibold text-teal-700">{entry.c}</span>
-                        <span className="ml-2 text-slate-700">{entry.d}</span>
-                      </div>
-                      <div className="flex shrink-0 gap-1">
-                        {entry.dep && (
-                          <span
-                            title={`Substituído na CID-10 2019 por ${entry.dep}`}
-                            className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-medium text-slate-700"
-                          >
-                            Subst. → {entry.dep}
+                    {search.trim() && (
+                      <CommandGroup heading="Texto clínico livre">
+                        <CommandItem
+                          value={`__free__:${search.trim()}`}
+                          onSelect={() => handleSelectFreeText(search)}
+                        >
+                          <span className="truncate">
+                            Usar texto livre: <strong>{search.trim()}</strong>
                           </span>
-                        )}
-                        {sexConflict && (
-                          <span className="rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-medium text-rose-700">
-                            Restr. {entry.s}
-                          </span>
-                        )}
-                        {entry.o === 'N' && (
-                          <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-800">
-                            Não básica
-                          </span>
-                        )}
-                        {entryGarbage && (
-                          <span className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 ring-1 ring-amber-200">
-                            Garbage
-                          </span>
-                        )}
-                      </div>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+                        </CommandItem>
+                      </CommandGroup>
+                    )}
+
+                    {results.length > 0 && (
+                      <CommandGroup heading="CID-10 oficial (DATASUS / MS 2019+)">
+                        {results.map((entry) => {
+                          const sexConflict = (sexo === 'M' || sexo === 'F') && entry.s && entry.s !== sexo;
+                          const entryGarbage = findGarbageCode(entry.c);
+                          return (
+                            <CommandItem
+                              key={entry.c}
+                              value={entry.c}
+                              onSelect={() => handleSelectEntry(entry)}
+                              data-checked={value.cid === entry.c || undefined}
+                            >
+                              <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2">
+                                <div className="min-w-0 flex-1">
+                                  <span className="font-mono font-semibold">{entry.c}</span>
+                                  <span className="ml-2 text-muted-foreground">{entry.d}</span>
+                                </div>
+                                <div className="flex shrink-0 gap-1">
+                                  {entry.dep && (
+                                    <Badge variant="secondary">→ {entry.dep}</Badge>
+                                  )}
+                                  {sexConflict && (
+                                    <Badge variant="destructive">Restr. {entry.s}</Badge>
+                                  )}
+                                  {entry.o === 'N' && (
+                                    <Badge variant="outline">Não básica</Badge>
+                                  )}
+                                  {entryGarbage && (
+                                    <Badge variant="outline">Garbage</Badge>
+                                  )}
+                                </div>
+                              </div>
+                            </CommandItem>
+                          );
+                        })}
+                      </CommandGroup>
+                    )}
+                  </CommandList>
+                </Command>
+              </PopoverContent>
+            </Popover>
+
+            {(value.cid || value.descricao) && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={handleClear}
+                aria-label="Limpar linha"
+              >
+                <X className="size-4" />
+              </Button>
+            )}
+          </div>
+
+          <Input
+            type="text"
+            value={value.tempo}
+            onChange={(e) => onChange({ ...value, tempo: e.target.value })}
+            placeholder="Tempo (ex: 2 dias)"
+            aria-label={`Tempo aproximado para ${label}`}
+            className="h-9"
+          />
         </div>
 
-        <input
-          type="text"
-          value={value.tempo}
-          onChange={(e) => onChange({ ...value, tempo: e.target.value })}
-          placeholder="Tempo (ex: 2 dias)"
-          aria-label={`Tempo aproximado para ${label}`}
-          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:ring-2 focus:ring-teal-500/20 focus:outline-none"
-        />
-      </div>
-
-      {garbage && (
-        <p className="mt-2 text-xs text-amber-800">
-          <strong>{garbage.label}:</strong> {garbage.suggestion}
-        </p>
-      )}
-    </div>
+        {garbage && (
+          <Alert>
+            <AlertTriangle />
+            <AlertTitle>{garbage.label}</AlertTitle>
+            <AlertDescription>{garbage.suggestion}</AlertDescription>
+          </Alert>
+        )}
+      </CardContent>
+    </Card>
   );
 }

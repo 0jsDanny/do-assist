@@ -1,5 +1,17 @@
-import type { DoFormState, ValidationSummary } from '../types/sim';
-import { formatSimDate, formatSimIdade } from '../lib/simExport';
+import type { DoFormState, ValidationSummary } from '@/types/sim';
+import { formatSimDate, formatSimIdade } from '@/lib/simExport';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Separator } from '@/components/ui/separator';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 
 interface PrintMirrorProps {
   form: DoFormState;
@@ -66,30 +78,33 @@ export function PrintMirror({ form, summary }: PrintMirrorProps) {
   const isMedico = form.perfilUsuario === 'medico';
 
   return (
-    <div className="print-only text-slate-900">
-      <div className="mb-4 border-b-2 border-slate-900 pb-3">
+    <div className="print-only space-y-4">
+      <div className="space-y-2">
         <div className="flex items-start justify-between">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">
+            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
               Espelho de Conferência · Modelo DO (MS 2022) · {isMedico ? 'Modo Médico' : 'Modo Codificador'}
             </p>
             <h1 className="text-xl font-bold">Rascunho — Declaração de Óbito (DO)</h1>
           </div>
-          <div className="text-right text-xs">
-            <p className="font-semibold">Score de Qualidade: {summary.score}/100</p>
-            <p className="text-slate-600">Gerado localmente · DO-Assist</p>
-          </div>
+          <Badge variant="outline">Score: {summary.score}/100</Badge>
         </div>
-        <p className="mt-2 rounded border border-amber-500 bg-amber-50 px-2.5 py-1 text-[11px] font-medium text-amber-900">
-          RASCUNHO DE APOIO CLÍNICO — NÃO SUBSTITUI A DECLARAÇÃO DE ÓBITO OFICIAL NUMERADA OU O SIM WEB DO MINISTÉRIO DA SAÚDE.
-        </p>
+        <Alert>
+          <AlertDescription className="text-xs font-medium">
+            RASCUNHO DE APOIO CLÍNICO — NÃO SUBSTITUI A DECLARAÇÃO DE ÓBITO OFICIAL NUMERADA OU O SIM WEB DO MINISTÉRIO DA SAÚDE.
+          </AlertDescription>
+        </Alert>
       </div>
 
-      <section className="mb-4 rounded border border-slate-400 p-3 text-xs">
-        <h2 className="mb-2 border-b border-slate-300 pb-1 font-bold uppercase">
-          Blocos I, II e III — Identificação, Residência e Ocorrência
-        </h2>
-        <div className="grid grid-cols-3 gap-2">
+      <Separator />
+
+      <Card size="sm">
+        <CardHeader>
+          <CardTitle className="text-xs uppercase">
+            Blocos I, II e III — Identificação, Residência e Ocorrência
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="grid grid-cols-3 gap-2 text-xs">
           <div><strong>Tipo de óbito:</strong> {form.tipoObito === 'fetal' ? '1 - Fetal' : '2 - Não fetal'}</div>
           <div><strong>Data (DTOBITO):</strong> {formatSimDate(form.dataObito) || '—'}</div>
           <div><strong>Hora:</strong> {form.horaObito || '—'}</div>
@@ -97,134 +112,153 @@ export function PrintMirror({ form, summary }: PrintMirrorProps) {
           <div>
             <strong>Idade:</strong> {form.idadeValor ? `${form.idadeValor} ${form.idadeUnidade}` : '—'}{' '}
             {form.idadeValor && (
-              <span className="font-mono text-slate-600">({formatSimIdade(form.idadeValor, form.idadeUnidade)})</span>
+              <span className="font-mono text-muted-foreground">
+                ({formatSimIdade(form.idadeValor, form.idadeUnidade)})
+              </span>
             )}
           </div>
           <div><strong>Local:</strong> {LOCAL_LABEL[form.localOcorrencia] || '—'}</div>
           <div className="col-span-2">
             <strong>Ocorrência:</strong> {form.municipioOcorrencia || '—'}/{form.ufOcorrencia || '—'}{' '}
-            {form.codMunOcorrencia && <span className="font-mono text-slate-600">({form.codMunOcorrencia})</span>}
+            {form.codMunOcorrencia && (
+              <span className="font-mono text-muted-foreground">({form.codMunOcorrencia})</span>
+            )}
           </div>
           <div>
             <strong>Residência:</strong> {form.municipioResidencia || '—'}/{form.ufResidencia || '—'}
           </div>
-        </div>
-      </section>
+        </CardContent>
+      </Card>
 
       {summary.adaptive.showFetalInfant && (
-        <section className="mb-4 rounded border border-slate-400 p-3 text-xs">
-          <h2 className="mb-2 border-b border-slate-300 pb-1 font-bold uppercase">
-            Bloco IV — Fetal ou Menor de 1 Ano
-          </h2>
-          <div className="grid grid-cols-3 gap-2">
+        <Card size="sm">
+          <CardHeader>
+            <CardTitle className="text-xs uppercase">Bloco IV — Fetal ou Menor de 1 Ano</CardTitle>
+          </CardHeader>
+          <CardContent className="grid grid-cols-3 gap-2 text-xs">
             <div><strong>[31] Semanas gest.:</strong> {form.gestacaoSemanas || '—'}</div>
             <div><strong>[32] Tipo gravidez:</strong> {form.tipoGravidez || '—'}</div>
             <div><strong>[33] Tipo parto:</strong> {form.tipoParto || '—'}</div>
             <div><strong>[34] Morte em rel. parto:</strong> {PARTO_REL_LABEL[form.morteRelacaoParto] || '—'}</div>
             <div><strong>[35] Peso ao nascer (g):</strong> {form.pesoGramas || '—'}</div>
             <div><strong>[36] Nº DNV:</strong> {form.tipoObito === 'fetal' ? 'N/A (fetal)' : form.numeroDnv || '—'}</div>
-          </div>
-        </section>
+          </CardContent>
+        </Card>
       )}
 
-      <section className="mb-4 rounded border border-slate-400 p-3 text-xs">
-        <h2 className="mb-2 border-b border-slate-300 pb-1 font-bold uppercase">
-          Bloco V — Condições e Causas do Óbito
-        </h2>
-
-        <div className="mb-3 grid grid-cols-3 gap-2 rounded bg-slate-50 p-2">
-          {summary.adaptive.showMif && (
-            <div className="col-span-3">
-              <strong>[37] A morte ocorreu (MIF 10–49):</strong> {CAMPO37_LABEL[form.campo37Mif] || '—'}
-            </div>
-          )}
-          <div><strong>[38] Assistência médica:</strong> {SNI_LABEL[form.assistenciaMedica] || '—'}</div>
-          <div><strong>[39] Necrópsia:</strong> {SNI_LABEL[form.necropsia] || '—'}</div>
-        </div>
-
-        <p className="mb-1.5 font-semibold">[40] Parte I — Cadeia causal</p>
-        {isMedico && (
-          <p className="mb-1.5 text-[10px] italic text-slate-600">
-            Nota (Manual MS 2022, p. 42): na DO física oficial, o médico descreve apenas os termos clínicos; o campo CID-10 é exclusivo do codificador do SIM.
-          </p>
-        )}
-        <table className="w-full border-collapse text-left">
-          <thead>
-            <tr className="border-b border-slate-300 bg-slate-100">
-              <th className="w-12 p-1.5">Linha</th>
-              <th className="p-1.5">Diagnóstico / Descrição</th>
-              <th className="w-28 p-1.5">Tempo aprox.</th>
-              <th className="w-24 p-1.5">{isMedico ? 'CID (codif.)' : 'CID-10'}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {(['a', 'b', 'c', 'd'] as const).map((k) => {
-              const line = form.parteI[k];
-              return (
-                <tr key={k} className="border-b border-slate-200">
-                  <td className="p-1.5 font-bold">({k})</td>
-                  <td className="p-1.5">{line.descricao || '—'}</td>
-                  <td className="p-1.5">{line.tempo || '—'}</td>
-                  <td className="p-1.5 font-mono text-slate-600">
-                    {isMedico ? '________' : line.cid || '—'}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-
-        <p className="mt-3 mb-1 font-semibold">[40] Parte II — Outras condições significativas</p>
-        {form.parteII.length === 0 ? (
-          <p className="text-slate-500">Nenhuma condição informada.</p>
-        ) : (
-          <ul className="list-disc pl-5">
-            {form.parteII.map((item, i) => (
-              <li key={i}>
-                {item.descricao || '—'}
-                {item.tempo ? ` (${item.tempo})` : ''}
-                {!isMedico && item.cid ? <span className="ml-1 font-mono text-slate-600">[{item.cid}]</span> : null}
-              </li>
-            ))}
-          </ul>
-        )}
-
-        {!isMedico && (
-          <div className="mt-3 rounded border border-teal-700 bg-teal-50 p-2">
-            <strong>Causa Básica provável (CAUSABAS):</strong>{' '}
-            <span className="font-mono font-bold">{summary.underlyingCause.cid || '—'}</span>{' '}
-            {summary.underlyingCause.descricao && `— ${summary.underlyingCause.descricao}`}
+      <Card size="sm">
+        <CardHeader>
+          <CardTitle className="text-xs uppercase">Bloco V — Condições e Causas do Óbito</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3 text-xs">
+          <div className="grid grid-cols-3 gap-2">
+            {summary.adaptive.showMif && (
+              <div className="col-span-3">
+                <strong>[37] A morte ocorreu (MIF 10–49):</strong> {CAMPO37_LABEL[form.campo37Mif] || '—'}
+              </div>
+            )}
+            <div><strong>[38] Assistência médica:</strong> {SNI_LABEL[form.assistenciaMedica] || '—'}</div>
+            <div><strong>[39] Necrópsia:</strong> {SNI_LABEL[form.necropsia] || '—'}</div>
           </div>
-        )}
-      </section>
+
+          <Separator />
+
+          <p className="font-semibold">[40] Parte I — Cadeia causal</p>
+          {isMedico && (
+            <p className="text-[11px] italic text-muted-foreground">
+              Nota (Manual MS 2022, p. 42): na DO física oficial, o médico descreve apenas os termos clínicos; o campo CID-10 é exclusivo do codificador do SIM.
+            </p>
+          )}
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-12">Linha</TableHead>
+                <TableHead>Diagnóstico / Descrição</TableHead>
+                <TableHead className="w-28">Tempo aprox.</TableHead>
+                <TableHead className="w-24">{isMedico ? 'CID (codif.)' : 'CID-10'}</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {(['a', 'b', 'c', 'd'] as const).map((k) => {
+                const line = form.parteI[k];
+                return (
+                  <TableRow key={k}>
+                    <TableCell className="font-bold">({k})</TableCell>
+                    <TableCell>{line.descricao || '—'}</TableCell>
+                    <TableCell>{line.tempo || '—'}</TableCell>
+                    <TableCell className="font-mono text-muted-foreground">
+                      {isMedico ? '________' : line.cid || '—'}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+
+          <p className="font-semibold">[40] Parte II — Outras condições significativas</p>
+          {form.parteII.length === 0 ? (
+            <p className="text-muted-foreground">Nenhuma condição informada.</p>
+          ) : (
+            <ul className="list-disc pl-5">
+              {form.parteII.map((item, i) => (
+                <li key={i}>
+                  {item.descricao || '—'}
+                  {item.tempo ? ` (${item.tempo})` : ''}
+                  {!isMedico && item.cid ? (
+                    <span className="ml-1 font-mono text-muted-foreground">[{item.cid}]</span>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {!isMedico && (
+            <Alert>
+              <AlertDescription className="text-xs">
+                <strong>Causa Básica provável (CAUSABAS):</strong>{' '}
+                <span className="font-mono font-bold">{summary.underlyingCause.cid || '—'}</span>{' '}
+                {summary.underlyingCause.descricao && `— ${summary.underlyingCause.descricao}`}
+              </AlertDescription>
+            </Alert>
+          )}
+        </CardContent>
+      </Card>
 
       {summary.adaptive.showExternalCauses && (
-        <section className="mb-4 rounded border border-slate-400 p-3 text-xs">
-          <h2 className="mb-2 border-b border-slate-300 pb-1 font-bold uppercase">
-            Bloco VII — Causas Externas
-          </h2>
-          <div className="grid grid-cols-2 gap-2">
-            <div><strong>[48] Tipo:</strong> {CIRC_LABEL[form.circObito] || '—'}</div>
-            <div><strong>[49] Acidente de trabalho:</strong> {SNI_LABEL[form.acidenteTrabalho] || '—'}</div>
-            <div><strong>[51] Local do evento:</strong> {LOCAL_ACID_LABEL[form.localAcidente] || '—'}</div>
-            <div><strong>[50] Fonte:</strong> {form.fonteInfo || '—'}</div>
-          </div>
-          {form.descricaoSumaria && <p className="mt-1.5"><strong>[51] Descrição sumária:</strong> {form.descricaoSumaria}</p>}
-        </section>
+        <Card size="sm">
+          <CardHeader>
+            <CardTitle className="text-xs uppercase">Bloco VII — Causas Externas</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-1.5 text-xs">
+            <div className="grid grid-cols-2 gap-2">
+              <div><strong>[48] Tipo:</strong> {CIRC_LABEL[form.circObito] || '—'}</div>
+              <div><strong>[49] Acidente de trabalho:</strong> {SNI_LABEL[form.acidenteTrabalho] || '—'}</div>
+              <div><strong>[51] Local do evento:</strong> {LOCAL_ACID_LABEL[form.localAcidente] || '—'}</div>
+              <div><strong>[50] Fonte:</strong> {form.fonteInfo || '—'}</div>
+            </div>
+            {form.descricaoSumaria && (
+              <p><strong>[51] Descrição sumária:</strong> {form.descricaoSumaria}</p>
+            )}
+          </CardContent>
+        </Card>
       )}
 
       {(summary.errors.length > 0 || summary.warnings.length > 0) && (
-        <section className="rounded border border-slate-400 p-3 text-xs">
-          <h2 className="mb-1.5 font-bold uppercase">Checklist de Revisão Pré-Transcrição</h2>
-          <ul className="space-y-1">
-            {summary.errors.map((e) => (
-              <li key={e.id}><strong>[PENDÊNCIA]</strong> {e.title}: {e.message}</li>
-            ))}
-            {summary.warnings.map((w) => (
-              <li key={w.id}><strong>[ALERTA]</strong> {w.title}: {w.message}</li>
-            ))}
-          </ul>
-        </section>
+        <Card size="sm">
+          <CardHeader>
+            <CardTitle className="text-xs uppercase">Checklist de Revisão Pré-Transcrição</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ul className="space-y-1 text-xs">
+              {summary.errors.map((e) => (
+                <li key={e.id}><strong>[PENDÊNCIA]</strong> {e.title}: {e.message}</li>
+              ))}
+              {summary.warnings.map((w) => (
+                <li key={w.id}><strong>[ALERTA]</strong> {w.title}: {w.message}</li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
       )}
     </div>
   );
