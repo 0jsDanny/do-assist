@@ -109,7 +109,7 @@ export function CidAutocomplete({
           )}
         </div>
 
-        <div className="grid gap-2.5 sm:grid-cols-[1fr_160px]">
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[minmax(0,1fr)_160px]">
           <div className="flex items-center gap-1.5">
             <Popover open={open} onOpenChange={setOpen}>
               <PopoverTrigger
@@ -174,8 +174,8 @@ export function CidAutocomplete({
                                   <span className="ml-2 text-muted-foreground">{entry.d}</span>
                                 </div>
                                 <div className="flex shrink-0 gap-1">
-                                  {entry.dep && (
-                                    <Badge variant="secondary">→ {entry.dep}</Badge>
+                                  {entry.dep !== undefined && (
+                                    <Badge variant="secondary">{entry.dep ? `→ ${entry.dep}` : 'Excluído 2019'}</Badge>
                                   )}
                                   {sexConflict && (
                                     <Badge variant="destructive">Restr. {entry.s}</Badge>

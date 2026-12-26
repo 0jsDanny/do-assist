@@ -1,5 +1,19 @@
 import type { DoFormState, ValidationSummary } from '@/types/sim';
 import { formatSimDate, formatSimIdade } from '@/lib/simExport';
+import {
+  CAMPO37_OPTIONS,
+  CIRCUNSTANCIA_OPTIONS,
+  FONTE_OPTIONS,
+  IDADE_UNIDADE_OPTIONS,
+  LOCAL_ACIDENTE_OPTIONS,
+  LOCAL_OCORRENCIA_OPTIONS,
+  MORTE_PARTO_OPTIONS,
+  SEXO_OPTIONS,
+  SIM_NAO_OPTIONS,
+  TIPO_GRAVIDEZ_OPTIONS,
+  TIPO_OBITO_OPTIONS,
+  TIPO_PARTO_OPTIONS,
+} from '@/lib/options';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -18,61 +32,7 @@ interface PrintMirrorProps {
   summary: ValidationSummary;
 }
 
-const SEXO_LABEL: Record<string, string> = {
-  M: '1 - Masculino',
-  F: '2 - Feminino',
-  I: '0 - Ignorado',
-};
-
-const LOCAL_LABEL: Record<string, string> = {
-  '1': '1 - Hospital',
-  '2': '2 - Outro estab. saúde',
-  '3': '3 - Domicílio',
-  '4': '4 - Via pública',
-  '5': '5 - Outros',
-  '6': '6 - Aldeia indígena',
-  '9': '9 - Ignorado',
-};
-
-const CAMPO37_LABEL: Record<string, string> = {
-  '1': '1 - Na gravidez',
-  '2': '2 - No parto',
-  '3': '3 - No abortamento',
-  '4': '4 - Até 42 dias após o término da gestação',
-  '5': '5 - De 43 dias a 1 ano após o término da gestação',
-  '8': '8 - Não ocorreu nesses períodos',
-  '9': '9 - Ignorado',
-};
-
-const SNI_LABEL: Record<string, string> = {
-  '1': '1 - Sim',
-  '2': '2 - Não',
-  '9': '9 - Ignorado',
-};
-
-const PARTO_REL_LABEL: Record<string, string> = {
-  '1': '1 - Antes',
-  '2': '2 - Durante',
-  '3': '3 - Depois',
-  '9': '9 - Ignorado',
-};
-
-const CIRC_LABEL: Record<string, string> = {
-  '1': '1 - Acidente',
-  '2': '2 - Suicídio',
-  '3': '3 - Homicídio',
-  '4': '4 - Outros',
-  '9': '9 - Ignorado',
-};
-
-const LOCAL_ACID_LABEL: Record<string, string> = {
-  '1': '1 - Via pública',
-  '2': '2 - Endereço de residência',
-  '3': '3 - Outro domicílio',
-  '4': '4 - Estabelecimento comercial',
-  '5': '5 - Outros',
-  '9': '9 - Ignorado',
-};
+const label = (options: Record<string, string>, code: string) => options[code] || '—';
 
 export function PrintMirror({ form, summary }: PrintMirrorProps) {
   const isMedico = form.perfilUsuario === 'medico';
@@ -105,19 +65,19 @@ export function PrintMirror({ form, summary }: PrintMirrorProps) {
           </CardTitle>
         </CardHeader>
         <CardContent className="grid grid-cols-3 gap-2 text-xs">
-          <div><strong>Tipo de óbito:</strong> {form.tipoObito === 'fetal' ? '1 - Fetal' : '2 - Não fetal'}</div>
+          <div><strong>Tipo de óbito:</strong> {TIPO_OBITO_OPTIONS[form.tipoObito]}</div>
           <div><strong>Data (DTOBITO):</strong> {formatSimDate(form.dataObito) || '—'}</div>
           <div><strong>Hora:</strong> {form.horaObito || '—'}</div>
-          <div><strong>Sexo:</strong> {SEXO_LABEL[form.sexo] || '—'}</div>
+          <div><strong>Sexo:</strong> {label(SEXO_OPTIONS, form.sexo)}</div>
           <div>
-            <strong>Idade:</strong> {form.idadeValor ? `${form.idadeValor} ${form.idadeUnidade}` : '—'}{' '}
-            {form.idadeValor && (
+            <strong>Idade:</strong> {form.idadeValor ? `${form.idadeValor} ${IDADE_UNIDADE_OPTIONS[form.idadeUnidade].toLowerCase()}` : '—'}{' '}
+            {formatSimIdade(form.idadeValor, form.idadeUnidade) && (
               <span className="font-mono text-muted-foreground">
                 ({formatSimIdade(form.idadeValor, form.idadeUnidade)})
               </span>
             )}
           </div>
-          <div><strong>Local:</strong> {LOCAL_LABEL[form.localOcorrencia] || '—'}</div>
+          <div><strong>Local:</strong> {label(LOCAL_OCORRENCIA_OPTIONS, form.localOcorrencia)}</div>
           <div className="col-span-2">
             <strong>Ocorrência:</strong> {form.municipioOcorrencia || '—'}/{form.ufOcorrencia || '—'}{' '}
             {form.codMunOcorrencia && (
@@ -137,9 +97,9 @@ export function PrintMirror({ form, summary }: PrintMirrorProps) {
           </CardHeader>
           <CardContent className="grid grid-cols-3 gap-2 text-xs">
             <div><strong>[31] Semanas gest.:</strong> {form.gestacaoSemanas || '—'}</div>
-            <div><strong>[32] Tipo gravidez:</strong> {form.tipoGravidez || '—'}</div>
-            <div><strong>[33] Tipo parto:</strong> {form.tipoParto || '—'}</div>
-            <div><strong>[34] Morte em rel. parto:</strong> {PARTO_REL_LABEL[form.morteRelacaoParto] || '—'}</div>
+            <div><strong>[32] Tipo gravidez:</strong> {label(TIPO_GRAVIDEZ_OPTIONS, form.tipoGravidez)}</div>
+            <div><strong>[33] Tipo parto:</strong> {label(TIPO_PARTO_OPTIONS, form.tipoParto)}</div>
+            <div><strong>[34] Morte em rel. parto:</strong> {label(MORTE_PARTO_OPTIONS, form.morteRelacaoParto)}</div>
             <div><strong>[35] Peso ao nascer (g):</strong> {form.pesoGramas || '—'}</div>
             <div><strong>[36] Nº DNV:</strong> {form.tipoObito === 'fetal' ? 'N/A (fetal)' : form.numeroDnv || '—'}</div>
           </CardContent>
@@ -154,11 +114,11 @@ export function PrintMirror({ form, summary }: PrintMirrorProps) {
           <div className="grid grid-cols-3 gap-2">
             {summary.adaptive.showMif && (
               <div className="col-span-3">
-                <strong>[37] A morte ocorreu (MIF 10–49):</strong> {CAMPO37_LABEL[form.campo37Mif] || '—'}
+                <strong>[37] A morte ocorreu (MIF 10–49):</strong> {label(CAMPO37_OPTIONS, form.campo37Mif)}
               </div>
             )}
-            <div><strong>[38] Assistência médica:</strong> {SNI_LABEL[form.assistenciaMedica] || '—'}</div>
-            <div><strong>[39] Necrópsia:</strong> {SNI_LABEL[form.necropsia] || '—'}</div>
+            <div><strong>[38] Assistência médica:</strong> {label(SIM_NAO_OPTIONS, form.assistenciaMedica)}</div>
+            <div><strong>[39] Necrópsia:</strong> {label(SIM_NAO_OPTIONS, form.necropsia)}</div>
           </div>
 
           <Separator />
@@ -231,10 +191,10 @@ export function PrintMirror({ form, summary }: PrintMirrorProps) {
           </CardHeader>
           <CardContent className="space-y-1.5 text-xs">
             <div className="grid grid-cols-2 gap-2">
-              <div><strong>[48] Tipo:</strong> {CIRC_LABEL[form.circObito] || '—'}</div>
-              <div><strong>[49] Acidente de trabalho:</strong> {SNI_LABEL[form.acidenteTrabalho] || '—'}</div>
-              <div><strong>[51] Local do evento:</strong> {LOCAL_ACID_LABEL[form.localAcidente] || '—'}</div>
-              <div><strong>[50] Fonte:</strong> {form.fonteInfo || '—'}</div>
+              <div><strong>[48] Tipo:</strong> {label(CIRCUNSTANCIA_OPTIONS, form.circObito)}</div>
+              <div><strong>[49] Acidente de trabalho:</strong> {label(SIM_NAO_OPTIONS, form.acidenteTrabalho)}</div>
+              <div><strong>[51] Local do evento:</strong> {label(LOCAL_ACIDENTE_OPTIONS, form.localAcidente)}</div>
+              <div><strong>[50] Fonte:</strong> {label(FONTE_OPTIONS, form.fonteInfo)}</div>
             </div>
             {form.descricaoSumaria && (
               <p><strong>[51] Descrição sumária:</strong> {form.descricaoSumaria}</p>

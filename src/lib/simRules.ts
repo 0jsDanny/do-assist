@@ -8,6 +8,8 @@ import type {
   ValidationSummary,
 } from '../types/sim';
 import { normalizeText } from './cidSearch';
+import { toLocalIsoDate } from './date';
+import { parseDurationDays } from './duration';
 
 export interface GarbageCodeInfo {
   label: string;
@@ -20,6 +22,11 @@ export interface GarbageCodeInfo {
  * Keys match exact code (e.g., "R99") or 3-character prefix (e.g., "I46").
  */
 export const GARBAGE_CODES: Record<string, GarbageCodeInfo> = {
+  I64: {
+    label: 'AVC não especificado',
+    explanation: 'Não informa se o acidente vascular cerebral foi isquêmico ou hemorrágico (Apêndice A, Curso MS/SVSA 2024).',
+    suggestion: 'Especifique o tipo (ex.: I63 infarto cerebral, I61 hemorragia intracerebral) e a causa.',
+  },
   I46: {
     label: 'Modo de morrer (Parada cardíaca)',
     explanation: 'Parada cardiorrespiratória descreve o mecanismo final do óbito, não a doença que o iniciou.',
@@ -97,13 +104,30 @@ export const GARBAGE_CODES: Record<string, GarbageCodeInfo> = {
   },
 };
 
+const ILL_DEFINED_EXACT = new Set(['I46.9', 'I95.9', 'I99', 'J96.0', 'J96.9', 'P28.5']);
+
+/**
+ * Ill-defined conditions of Modification Rule A (Curso MS/SVSA 2024, livro-texto p. 75):
+ * the list above plus R00–R94 and R96–R99. R95 (sudden infant death) is left out on purpose.
+ */
+export function isIllDefinedCid(cid: string): boolean {
+  const code = cid.trim().toUpperCase();
+  return ILL_DEFINED_EXACT.has(code) || (/^R\d\d/.test(code) && !code.startsWith('R95'));
+}
+
+const ILL_DEFINED_INFO: GarbageCodeInfo = {
+  label: 'Causa mal definida',
+  explanation: 'Sintomas e afecções mal definidas não explicam o que levou ao óbito (Regra de Modificação A).',
+  suggestion: 'Se houver outra doença conhecida, informe-a como causa básica, na linha abaixo.',
+};
+
 export function findGarbageCode(cid: string): GarbageCodeInfo | null {
   const code = cid.trim().toUpperCase();
   if (!code) return null;
   if (GARBAGE_CODES[code]) return GARBAGE_CODES[code];
   const prefix = code.slice(0, 3);
   if (GARBAGE_CODES[prefix]) return GARBAGE_CODES[prefix];
-  return null;
+  return isIllDefinedCid(code) ? ILL_DEFINED_INFO : null;
 }
 
 /**
@@ -216,6 +240,26 @@ export function isPresumptiveMaternalCid(cid: string): boolean {
   return PRESUMPTIVE_MATERNAL_PREFIXES.includes(code.slice(0, 3));
 }
 
+/**
+ * Completed units accepted for each unit (Manual da DO, MS 2022, campo 9): under 1 hour in
+ * minutes, under 1 day in hours, under 30 days in days, under 1 year in months, else years.
+ * The manual sets no maximum age; 130 years only catches typos.
+ */
+export const AGE_LIMITS: Record<DoFormState['idadeUnidade'], { min: number; max: number }> = {
+  minutos: { min: 0, max: 59 },
+  horas: { min: 1, max: 23 },
+  dias: { min: 1, max: 29 },
+  meses: { min: 1, max: 11 },
+  anos: { min: 1, max: 130 },
+};
+
+export function isAgeOutOfRange(valor: string, unidade: DoFormState['idadeUnidade']): boolean {
+  if (!valor.trim()) return false;
+  const num = Number(valor);
+  const { min, max } = AGE_LIMITS[unidade];
+  return !Number.isFinite(num) || Math.floor(num) < min || Math.floor(num) > max;
+}
+
 export function getAgeInYears(valor: string, unidade: DoFormState['idadeUnidade']): number | null {
   if (!valor.trim()) return null;
   const num = Number(valor);
@@ -242,7 +286,8 @@ export function isExternalCauseCid(cid: string): boolean {
 export function getAdaptiveBlocks(form: DoFormState): AdaptiveBlocks {
   const ageYears = getAgeInYears(form.idadeValor, form.idadeUnidade);
   const showFetalInfant = form.tipoObito === 'fetal' || (ageYears !== null && ageYears < 1);
-  const showMif = form.sexo === 'F' && ageYears !== null && ageYears >= 10 && ageYears <= 49;
+  const showMif =
+    form.tipoObito !== 'fetal' && form.sexo === 'F' && ageYears !== null && ageYears >= 10 && ageYears <= 49;
 
   const partICodes = (['a', 'b', 'c', 'd'] as PartILineKey[]).map((k) => form.parteI[k].cid);
   const partIICodes = form.parteII.map((l) => l.cid);
@@ -273,6 +318,7 @@ export function computeUnderlyingCause(form: DoFormState): UnderlyingCauseInfo {
 export function validateDoForm(
   form: DoFormState,
   cidMap: Map<string, CidEntry>,
+  today: string = toLocalIsoDate(),
 ): ValidationSummary {
   const errors: ValidationIssue[] = [];
   const warnings: ValidationIssue[] = [];
@@ -292,6 +338,16 @@ export function validateDoForm(
     });
   }
 
+  if (form.dataObito > today) {
+    errors.push({
+      id: 'future-date',
+      severity: 'error',
+      field: 'dataObito',
+      title: 'Data do óbito no futuro',
+      message: 'A data informada é posterior a hoje. Confira o dia, o mês e o ano.',
+    });
+  }
+
   if (!form.sexo) {
     errors.push({
       id: 'missing-sexo',
@@ -300,6 +356,32 @@ export function validateDoForm(
       title: 'Sexo obrigatório',
       message: 'Selecione o sexo do falecido (ou Ignorado quando indeterminado).',
     });
+  }
+
+  // Age is not filled in for fetal deaths (Manual da DO, campo 9).
+  if (form.tipoObito !== 'fetal') {
+    if (!form.idadeValor.trim()) {
+      warnings.push({
+        id: 'missing-age',
+        severity: 'warning',
+        field: 'idadeValor',
+        title: 'Idade não informada',
+        message:
+          form.sexo === 'F'
+            ? 'Sem a idade não dá para saber se o Campo 37 (mulher de 10 a 49 anos) é obrigatório.'
+            : 'Informe a idade, mesmo que presumida. Deixe em branco apenas se não for possível identificá-la.',
+      });
+    } else if (isAgeOutOfRange(form.idadeValor, form.idadeUnidade)) {
+      const { min, max } = AGE_LIMITS[form.idadeUnidade];
+      errors.push({
+        id: 'age-out-of-range',
+        severity: 'error',
+        field: 'idadeValor',
+        title: 'Idade fora do intervalo da unidade',
+        message: `Em ${form.idadeUnidade}, informe de ${min} a ${max}. A idade não será exportada até ser corrigida.`,
+        suggestion: 'Use a unidade adequada (ex.: 36 horas = 1 dia; 30 dias = 1 mês; 18 meses = 1 ano).',
+      });
+    }
   }
 
   if (!form.municipioOcorrencia.trim()) {
@@ -349,6 +431,26 @@ export function validateDoForm(
         suggestion: 'Reorganize as linhas sem deixar espaços vazios entre elas.',
       });
     }
+  }
+
+  // A cause on a lower line must have started no later than the one above it
+  // (Curso MS/SVSA 2024, "Duração da afecção"). Lines without a readable time are skipped.
+  let previous: { line: PartILineKey; days: number; text: string } | null = null;
+  for (const line of order) {
+    const text = form.parteI[line].tempo.trim();
+    const days = parseDurationDays(text);
+    if (days === null) continue;
+    if (previous && days < previous.days) {
+      warnings.push({
+        id: `time-order-${line}`,
+        severity: 'warning',
+        field: `parteI.${line}`,
+        title: `Tempos incoerentes entre as linhas (${previous.line}) e (${line})`,
+        message: `A linha (${line}), com ${text}, teria começado depois da linha (${previous.line}), com ${previous.text}. A causa não pode ser mais recente que a consequência.`,
+        suggestion: 'Revise os tempos ou a ordem das causas.',
+      });
+    }
+    previous = { line, days, text };
   }
 
   // Prohibit "natimorto" in Bloco V (Manual 2022, p. 42)
@@ -419,14 +521,16 @@ export function validateDoForm(
       continue;
     }
 
-    if (entry.dep) {
+    if (entry.dep !== undefined) {
       warnings.push({
         id: `deprecated-2019-${entry.c}`,
         severity: 'warning',
         field: item.key,
         title: `Código substituído na CID-10 2019 (${entry.c})`,
         message: `A atualização MS/SVSA 2019 excluiu ou substituiu ${entry.c} (${entry.d}).`,
-        suggestion: `Prefira a subcategoria atualizada: ${entry.dep}.`,
+        suggestion: entry.dep
+          ? `Prefira a subcategoria atualizada: ${entry.dep}.`
+          : 'Busque o diagnóstico novamente e escolha um código vigente.',
       });
     }
 

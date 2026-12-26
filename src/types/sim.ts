@@ -23,7 +23,7 @@ export interface CidEntry {
   s: '' | 'F' | 'M';
   /** CAUSAOBITO: 'N' (low/no probability as underlying cause) | '' */
   o: '' | 'N';
-  /** Deprecated/excluded in CID-10 2019: suggested replacement range */
+  /** Present when excluded in CID-10 2019: suggested replacement, or '' if none */
   dep?: string;
 }
 
@@ -152,4 +152,5 @@ export interface SimExportRecord {
   FONTE: string;
   LOCALACID: string;
   ESC_SUMARIO: string;
+  INTERVALOS: { A: string; B: string; C: string; D: string; II: string[] };
 }

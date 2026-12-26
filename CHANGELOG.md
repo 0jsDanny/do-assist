@@ -5,6 +5,32 @@ All notable changes to `do-assist` will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- Changing the UF now clears the municipality and its IBGE code; free-typed names no longer keep a previous code.
+- CID-10 search: acronyms combined with a qualifier (`ca de pulmao`, `infarto cerebral`, `avc isquemico`) now rank the matching codes first, with plural-insensitive matching.
+- JSON export omits values left over in hidden blocks (Campo 37, Bloco IV, Bloco VII).
+- Ages above the unit's range (e.g. 150 days) are reported as errors instead of being truncated.
+- The default date of death uses the local day instead of the UTC day.
+- Guided mode always places the final event on line (a), with no gaps in short chains.
+- Switching to a fetal death clears the DNV number, which could not be erased afterwards.
+- Select fields show the option label (`1 — Hospital`) instead of the stored code; fields 32, 33 and 50 are labelled in print.
+- "Limpar", "Exemplo", reload and tab close ask for confirmation when the form holds typed data.
+- Long diagnoses no longer push the page wider than the screen.
+- State and age-unit selects have accessible names.
+- Ill-defined underlying causes (Modification Rule A) and `I64` are now flagged.
+- Missing age, future date of death and onset times that contradict the causal chain are reported.
+- Age limits follow the DO manual (days up to 29); age is neither asked nor exported for fetal deaths.
+- The example no longer puts cardiac arrest on line (a).
+- GitHub Pages is only published when the unit tests and the type check pass.
+- README rewritten with a limitations section; the app no longer calls itself offline-first.
+- Vitest 4.1.12 (development only) closes the `npm audit` advisories in `tinypool` and `@vitest/mocker`.
+- The CID-10 table gained 130 codes from the official 2019 list (e.g. `N18.1`–`N18.5`, which were suggested but missing) and marks 76 more excluded codes.
+
+### Added
+- `INTERVALOS` object in the JSON export with the onset-to-death time of each line.
+
 ## [0.1.0] - 2026-12-26
 
 ### Added

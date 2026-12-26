@@ -6,6 +6,11 @@ References:
   - Lista de códigos novos e/ou com alteração na descrição - CID 10 versão 2019 (MS/SVSA)
   - Protocolos de codificações especiais em mortalidade (MS)
 Uses Python 3 standard library only.
+
+The ZIP is used instead of the cid10.htm page: that is static HTML over plain HTTP without
+CORS, so an HTTPS app cannot query it at run time.
+
+Run with --from-existing to reapply the updates to the committed dataset without downloading.
 """
 
 from __future__ import annotations
@@ -13,12 +18,15 @@ from __future__ import annotations
 import csv
 import io
 import json
+import sys
 import urllib.request
 import zipfile
 from pathlib import Path
 
 SOURCE_URL = "http://www2.datasus.gov.br/cid10/V2008/downloads/CID10CSV.zip"
 OUTPUT_PATH = Path(__file__).resolve().parent.parent / "public" / "data" / "cid10.json"
+# Codes added and excluded by the official 2019 list (the rest of it is in the tables below)
+LIST_2019_PATH = Path(__file__).resolve().parent / "cid10_2019.json"
 
 # Official MS/SVSA CID-10 2019 & WHO COVID-19 additions / description updates
 UPDATES_2019: dict[str, dict[str, str]] = {
@@ -79,7 +87,13 @@ def format_cid_code(raw: str) -> str:
     return code
 
 
-def main() -> None:
+def restricted_sex(code: str) -> str:
+    if code.startswith("O"):
+        return "F"
+    return "M" if "N40" <= code[:3] <= "N51" else ""
+
+
+def download_subcategories() -> dict[str, dict[str, str]]:
     print(f"Downloading {SOURCE_URL} ...")
     req = urllib.request.Request(SOURCE_URL, headers={"User-Agent": "do-assist-dataset-builder/0.1"})
     with urllib.request.urlopen(req, timeout=30) as resp:
@@ -119,6 +133,10 @@ def main() -> None:
                     "o": causa_obito,
                 }
 
+    return by_code
+
+
+def apply_updates(by_code: dict[str, dict[str, str]]) -> None:
     # Apply official MS/SVSA 2019 & COVID-19 updates
     for code, meta in UPDATES_2019.items():
         by_code[code] = {
@@ -128,10 +146,27 @@ def main() -> None:
             "o": meta["o"],
         }
 
-    # Mark key 2019 deprecated/replaced codes
-    for code, replacement in DEPRECATED_2019.items():
+    official = json.loads(LIST_2019_PATH.read_text(encoding="utf-8"))
+    existing = list(by_code.values())
+    for code, desc in official["added"].items():
+        # Inherit CAUSAOBITO=N when every existing subcategory of the category has it
+        siblings = [e["o"] for e in existing if e["c"][:3] == code[:3] and e["c"] not in official["added"]]
+        flag = "N" if siblings and all(f == "N" for f in siblings) else ""
+        by_code.setdefault(code, {"c": code, "d": desc, "s": restricted_sex(code), "o": flag})
+
+    # Mark excluded codes; an empty hint means there is no direct replacement
+    for code, replacement in {**official["excluded"], **DEPRECATED_2019}.items():
         if code in by_code:
             by_code[code]["dep"] = replacement
+
+
+def main() -> None:
+    if "--from-existing" in sys.argv:
+        current = json.loads(OUTPUT_PATH.read_text(encoding="utf-8"))
+        by_code = {item["c"]: item for item in current["items"]}
+    else:
+        by_code = download_subcategories()
+    apply_updates(by_code)
 
     items = sorted(by_code.values(), key=lambda x: x["c"])
 

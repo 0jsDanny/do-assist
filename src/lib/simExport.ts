@@ -1,5 +1,7 @@
 import type { CausalLine, DoFormState, SimExportRecord } from '../types/sim';
-import { computeUnderlyingCause } from './simRules';
+import { computeUnderlyingCause, getAdaptiveBlocks, isAgeOutOfRange } from './simRules';
+
+export { toLocalIsoDate } from './date';
 
 export function formatSimDate(isoDate: string): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate.trim());
@@ -29,11 +31,11 @@ export function formatSimSexo(sexo: DoFormState['sexo']): string {
  */
 export function formatSimIdade(valor: string, unidade: DoFormState['idadeUnidade']): string {
   const trimmed = valor.trim();
-  if (!trimmed) return '';
+  // Out-of-range values are left blank rather than truncated into a different age.
+  if (!trimmed || isAgeOutOfRange(trimmed, unidade)) return '';
   const n = Math.floor(Number(trimmed));
-  if (!Number.isFinite(n) || n < 0) return '';
 
-  const pad2 = (v: number) => String(Math.min(99, Math.max(0, v))).padStart(2, '0');
+  const pad2 = (v: number) => String(v).padStart(2, '0');
   switch (unidade) {
     case 'minutos':
       return `0${pad2(n)}`;
@@ -57,6 +59,12 @@ function formatLineForSim(line: CausalLine): string {
 
 export function buildSimJson(form: DoFormState, score: number): SimExportRecord {
   const underlying = computeUnderlyingCause(form);
+  const { showFetalInfant, showMif, showExternalCauses } = getAdaptiveBlocks(form);
+  // The form keeps what was typed in a block that later got hidden; don't export it.
+  const fetal = (value: string) => (showFetalInfant ? value.trim() : '');
+  const external = (value: string) => (showExternalCauses ? value.trim() : '');
+  const parteII = form.parteII.filter((line) => formatLineForSim(line));
+  const interval = (line: CausalLine) => (formatLineForSim(line) ? line.tempo.trim() : '');
   return {
     META_ASSIST: {
       gerado_em: new Date().toISOString(),
@@ -69,30 +77,38 @@ export function buildSimJson(form: DoFormState, score: number): SimExportRecord 
     DTOBITO: formatSimDate(form.dataObito),
     HORAOBITO: formatSimTime(form.horaObito),
     SEXO: formatSimSexo(form.sexo),
-    IDADE: formatSimIdade(form.idadeValor, form.idadeUnidade),
+    IDADE: form.tipoObito === 'fetal' ? '' : formatSimIdade(form.idadeValor, form.idadeUnidade),
     LOCOCOR: form.localOcorrencia,
     CODMUNOCOR: form.codMunOcorrencia.trim(),
     CODMUNRES: form.codMunResidencia.trim(),
-    SEMAGESTAC: form.gestacaoSemanas.trim(),
-    GRAVIDEZ: form.tipoGravidez,
-    PARTO: form.tipoParto,
-    OBITOPARTO: form.morteRelacaoParto,
-    PESO: form.pesoGramas.trim(),
-    NUMERODN: form.tipoObito === 'fetal' ? '' : form.numeroDnv.trim(),
-    TPMORTEOCO: form.campo37Mif,
+    SEMAGESTAC: fetal(form.gestacaoSemanas),
+    GRAVIDEZ: fetal(form.tipoGravidez),
+    PARTO: fetal(form.tipoParto),
+    OBITOPARTO: fetal(form.morteRelacaoParto),
+    PESO: fetal(form.pesoGramas),
+    NUMERODN: form.tipoObito === 'fetal' ? '' : fetal(form.numeroDnv),
+    TPMORTEOCO: showMif ? form.campo37Mif : '',
     ASSISTMED: form.assistenciaMedica,
     NECROPSIA: form.necropsia,
     LINHAA: formatLineForSim(form.parteI.a),
     LINHAB: formatLineForSim(form.parteI.b),
     LINHAC: formatLineForSim(form.parteI.c),
     LINHAD: formatLineForSim(form.parteI.d),
-    LINHAII: form.parteII.map(formatLineForSim).filter(Boolean).join(' '),
+    LINHAII: parteII.map(formatLineForSim).join(' '),
     CAUSABAS: underlying.cid.replace(/\./g, ''),
-    CIRCOBITO: form.circObito,
-    ACIDTRAB: form.acidenteTrabalho,
-    FONTE: form.fonteInfo,
-    LOCALACID: form.localAcidente,
-    ESC_SUMARIO: form.descricaoSumaria.trim(),
+    CIRCOBITO: external(form.circObito),
+    ACIDTRAB: external(form.acidenteTrabalho),
+    FONTE: external(form.fonteInfo),
+    LOCALACID: external(form.localAcidente),
+    ESC_SUMARIO: external(form.descricaoSumaria),
+    // Onset-to-death times. Not SIM dictionary fields, so kept apart from them.
+    INTERVALOS: {
+      A: interval(form.parteI.a),
+      B: interval(form.parteI.b),
+      C: interval(form.parteI.c),
+      D: interval(form.parteI.d),
+      II: parteII.map(interval),
+    },
   };
 }
 

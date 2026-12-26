@@ -222,14 +222,16 @@ describe('simExport', () => {
 
   it('exports official SIM fields and clears DNV for fetal deaths', () => {
     const rec = buildSimJson(
-      makeEmptyForm({ tipoObito: 'fetal', numeroDnv: '999', campo37Mif: '8', assistenciaMedica: '1', necropsia: '2' }),
+      makeEmptyForm({ tipoObito: 'fetal', numeroDnv: '999', assistenciaMedica: '1', necropsia: '2' }),
       92,
     );
     expect(rec.TIPOBITO).toBe('1');
     expect(rec.NUMERODN).toBe('');
-    expect(rec.TPMORTEOCO).toBe('8');
     expect(rec.ASSISTMED).toBe('1');
     expect(rec.NECROPSIA).toBe('2');
     expect(rec.CAUSABAS).toBe('I219');
+
+    const mif = buildSimJson(makeEmptyForm({ sexo: 'F', idadeValor: '30', campo37Mif: '8' }), 100);
+    expect(mif.TPMORTEOCO).toBe('8');
   });
 });

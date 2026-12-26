@@ -15,30 +15,37 @@ import {
   Stethoscope,
 } from 'lucide-react';
 import type {
-  Campo37Mif,
   CidDataset,
   CidEntry,
-  CircunstanciaObito,
   DoFormState,
-  FonteInfo,
-  IdadeUnidade,
-  LocalAcidente,
-  LocalOcorrencia,
-  MorteRelacaoParto,
   PartILineKey,
   PerfilUsuario,
-  Sexo,
-  SimNaoIgnorado,
-  TipoGravidez,
-  TipoObito,
-  TipoParto,
 } from '@/types/sim';
 import { buildCidIndex, type IndexedCidEntry } from '@/lib/cidSearch';
 import { validateDoForm } from '@/lib/simRules';
-import { downloadSimJson } from '@/lib/simExport';
-import { BRAZIL_UFS, fetchMunicipiosByUf, type IbgeMunicipio } from '@/lib/ibge';
+import { downloadSimJson, toLocalIsoDate } from '@/lib/simExport';
+import { createExampleForm, createInitialForm, isDisposable } from '@/lib/forms';
+import { fromChronological, toChronological } from '@/lib/causalChain';
+import {
+  CAMPO37_OPTIONS,
+  CIRCUNSTANCIA_OPTIONS,
+  FONTE_OPTIONS,
+  IDADE_UNIDADE_OPTIONS,
+  LOCAL_ACIDENTE_OPTIONS,
+  LOCAL_OCORRENCIA_OPTIONS,
+  MORTE_PARTO_OPTIONS,
+  SEXO_OPTIONS,
+  SIM_NAO_OPTIONS,
+  TIPO_GRAVIDEZ_OPTIONS,
+  TIPO_OBITO_OPTIONS,
+  TIPO_PARTO_OPTIONS,
+  UF_OPTIONS,
+} from '@/lib/options';
+import { fetchMunicipiosByUf, type IbgeMunicipio } from '@/lib/ibge';
 import { CidAutocomplete } from '@/components/CidAutocomplete';
+import { ConfirmDiscardDialog } from '@/components/ConfirmDiscardDialog';
 import { MunicipioCombobox } from '@/components/MunicipioCombobox';
+import { OptionSelect } from '@/components/OptionSelect';
 import { PrintMirror } from '@/components/PrintMirror';
 import {
   Accordion,
@@ -60,89 +67,9 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Progress } from '@/components/ui/progress';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
-
-function createInitialForm(): DoFormState {
-  return {
-    perfilUsuario: 'medico',
-    tipoObito: 'nao_fetal',
-    dataObito: new Date().toISOString().slice(0, 10),
-    horaObito: '',
-    sexo: '',
-    idadeValor: '',
-    idadeUnidade: 'anos',
-    localOcorrencia: '1',
-    ufOcorrencia: 'PA',
-    municipioOcorrencia: '',
-    codMunOcorrencia: '',
-    ufResidencia: 'PA',
-    municipioResidencia: '',
-    codMunResidencia: '',
-    gestacaoSemanas: '',
-    tipoGravidez: '',
-    tipoParto: '',
-    morteRelacaoParto: '',
-    pesoGramas: '',
-    numeroDnv: '',
-    campo37Mif: '',
-    assistenciaMedica: '',
-    necropsia: '',
-    parteI: {
-      a: { cid: '', descricao: '', tempo: '' },
-      b: { cid: '', descricao: '', tempo: '' },
-      c: { cid: '', descricao: '', tempo: '' },
-      d: { cid: '', descricao: '', tempo: '' },
-    },
-    parteII: [],
-    circunstanciaTipo: 'natural',
-    circObito: '',
-    acidenteTrabalho: '',
-    fonteInfo: '',
-    localAcidente: '',
-    descricaoSumaria: '',
-  };
-}
-
-function createExampleForm(perfil: PerfilUsuario): DoFormState {
-  return {
-    ...createInitialForm(),
-    perfilUsuario: perfil,
-    tipoObito: 'nao_fetal',
-    dataObito: '2026-12-26',
-    horaObito: '08:15',
-    sexo: 'M',
-    idadeValor: '72',
-    idadeUnidade: 'anos',
-    localOcorrencia: '1',
-    ufOcorrencia: 'PA',
-    municipioOcorrencia: 'Belém',
-    codMunOcorrencia: '1501402',
-    ufResidencia: 'PA',
-    municipioResidencia: 'Belém',
-    codMunResidencia: '1501402',
-    assistenciaMedica: '1',
-    necropsia: '2',
-    parteI: {
-      a: { cid: 'I46.9', descricao: 'Parada cardíaca não especificada', tempo: 'minutos' },
-      b: { cid: 'J96.0', descricao: 'Insuficiência respiratória aguda', tempo: '6 horas' },
-      c: { cid: 'J18.9', descricao: 'Pneumonia não especificada', tempo: '5 dias' },
-      d: { cid: '', descricao: '', tempo: '' },
-    },
-    parteII: [
-      { cid: 'E11.9', descricao: 'Diabetes mellitus não-insulino-dependente - sem complicações', tempo: '10 anos' },
-    ],
-    circunstanciaTipo: 'natural',
-  };
-}
 
 const DIRECT_LINE_META: Array<{ key: PartILineKey; label: string; sublabel: string }> = [
   { key: 'a', label: 'Linha (a)', sublabel: 'Causa terminal (imediata)' },
@@ -151,12 +78,29 @@ const DIRECT_LINE_META: Array<{ key: PartILineKey; label: string; sublabel: stri
   { key: 'd', label: 'Linha (d)', sublabel: 'Devido a (causa básica inicial)' },
 ];
 
-const GUIDED_LINE_META: Array<{ key: PartILineKey; label: string; sublabel: string }> = [
-  { key: 'd', label: '1. O que iniciou o quadro?', sublabel: 'Mapeia para linha (d)' },
-  { key: 'c', label: '2. Que complicação surgiu?', sublabel: 'Mapeia para linha (c)' },
-  { key: 'b', label: '3. Qual evolução intermediária?', sublabel: 'Mapeia para linha (b)' },
-  { key: 'a', label: '4. Evento final do óbito', sublabel: 'Mapeia para linha (a)' },
+const GUIDED_QUESTIONS = [
+  '1. O que iniciou o quadro?',
+  '2. O que isso provocou?',
+  '3. E depois?',
+  '4. Qual foi o evento final?',
 ];
+
+/** Municipalities of `uf`; empty while loading or offline, never another UF's list. */
+function useMunicipios(uf: string): IbgeMunicipio[] {
+  const [loaded, setLoaded] = useState<{ uf: string; list: IbgeMunicipio[] }>({ uf: '', list: [] });
+
+  useEffect(() => {
+    let active = true;
+    fetchMunicipiosByUf(uf).then((list) => {
+      if (active && list) setLoaded({ uf, list });
+    });
+    return () => {
+      active = false;
+    };
+  }, [uf]);
+
+  return loaded.uf === uf ? loaded.list : [];
+}
 
 export default function App() {
   const [form, setForm] = useState<DoFormState>(createInitialForm);
@@ -165,8 +109,8 @@ export default function App() {
   const [cidIndex, setCidIndex] = useState<IndexedCidEntry[]>([]);
   const [cidMap, setCidMap] = useState<Map<string, CidEntry>>(new Map());
   const [cidError, setCidError] = useState<string | null>(null);
-  const [munOcorList, setMunOcorList] = useState<IbgeMunicipio[]>([]);
-  const [munResList, setMunResList] = useState<IbgeMunicipio[]>([]);
+  const munOcorList = useMunicipios(form.ufOcorrencia);
+  const munResList = useMunicipios(form.ufResidencia);
 
   useEffect(() => {
     const url = `${import.meta.env.BASE_URL}data/cid10.json`;
@@ -185,25 +129,27 @@ export default function App() {
       });
   }, []);
 
-  useEffect(() => {
-    let active = true;
-    fetchMunicipiosByUf(form.ufOcorrencia).then((list) => {
-      if (active && list) setMunOcorList(list);
-    });
-    return () => {
-      active = false;
-    };
-  }, [form.ufOcorrencia]);
+  // `kind` outlives `open` so the dialog keeps its wording while it fades out.
+  const [confirm, setConfirm] = useState<{ open: boolean; kind: 'limpar' | 'exemplo' }>({
+    open: false,
+    kind: 'limpar',
+  });
+  const hasUnsavedInput = !isDisposable(form);
 
+  // Nothing is stored (LGPD), so ask the browser to confirm before a reload or tab close.
   useEffect(() => {
-    let active = true;
-    fetchMunicipiosByUf(form.ufResidencia).then((list) => {
-      if (active && list) setMunResList(list);
-    });
-    return () => {
-      active = false;
-    };
-  }, [form.ufResidencia]);
+    if (!hasUnsavedInput) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [hasUnsavedInput]);
+
+  const replaceForm = (kind: 'limpar' | 'exemplo') => {
+    setForm((prev) => (kind === 'limpar' ? createInitialForm() : createExampleForm(prev.perfilUsuario)));
+    setConfirm({ open: false, kind });
+  };
+  const requestReplace = (kind: 'limpar' | 'exemplo') =>
+    hasUnsavedInput ? setConfirm({ open: true, kind }) : replaceForm(kind);
 
   const summary = useMemo(() => validateDoForm(form, cidMap), [form, cidMap]);
 
@@ -211,11 +157,28 @@ export default function App() {
     setForm((prev) => ({ ...prev, [key]: val }));
   };
 
-  const lineMeta = mode === 'direto' ? DIRECT_LINE_META : GUIDED_LINE_META;
+  // Guided mode: the events told so far, oldest first, plus one blank slot for the next.
+  const events = toChronological(form.parteI);
+  const guidedSlots = events.length < 4 ? [...events, { cid: '', descricao: '', tempo: '' }] : events;
+
+  const changeMode = (next: 'direto' | 'guiado') => {
+    // Guided mode has no notion of blank lines in between, so close any gap on entry.
+    if (next === 'guiado') {
+      setForm((prev) => ({ ...prev, parteI: fromChronological(toChronological(prev.parteI)) }));
+    }
+    setMode(next);
+  };
 
   return (
     <div className="min-h-screen bg-background text-foreground">
       <PrintMirror form={form} summary={summary} />
+      <ConfirmDiscardDialog
+        open={confirm.open}
+        title={confirm.kind === 'exemplo' ? 'Substituir a ficha pelo exemplo?' : 'Limpar a ficha?'}
+        confirmLabel={confirm.kind === 'exemplo' ? 'Carregar exemplo' : 'Limpar ficha'}
+        onCancel={() => setConfirm((prev) => ({ ...prev, open: false }))}
+        onConfirm={() => replaceForm(confirm.kind)}
+      />
 
       <div className="no-print">
         {/* Top Bar */}
@@ -237,7 +200,7 @@ export default function App() {
                 </div>
                 <p className="text-xs text-muted-foreground">
                   {cidDataset
-                    ? `${cidDataset.count.toLocaleString('pt-BR')} subcategorias (${cidDataset.version}) offline`
+                    ? `${cidDataset.count.toLocaleString('pt-BR')} subcategorias (${cidDataset.version})`
                     : cidError
                       ? cidError
                       : 'Carregando tabela oficial CID-10...'}
@@ -263,7 +226,7 @@ export default function App() {
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => setForm((prev) => createExampleForm(prev.perfilUsuario))}
+                onClick={() => requestReplace('exemplo')}
               >
                 <Sparkles className="size-3.5" />
                 Exemplo
@@ -272,7 +235,7 @@ export default function App() {
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => setForm(createInitialForm())}
+                onClick={() => requestReplace('limpar')}
               >
                 <RotateCcw className="size-3.5" />
                 Limpar
@@ -286,8 +249,8 @@ export default function App() {
         </header>
 
         {/* Main Workspace */}
-        <main className="mx-auto grid max-w-7xl gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[1fr_360px]">
-          <div className="space-y-5">
+        <main className="mx-auto grid max-w-7xl grid-cols-1 gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+          <div className="min-w-0 space-y-5">
             {/* CFM 1.779/2005 Accordion */}
             <Card size="sm">
               <CardContent>
@@ -348,21 +311,23 @@ export default function App() {
                   Os campos de óbito fetal/infantil (Bloco IV), MIF (Campo 37) e causas externas (Bloco VII) abrem automaticamente.
                 </CardDescription>
               </CardHeader>
-              <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
                 <div className="space-y-1.5">
                   <Label htmlFor="tipo-obito">Tipo de óbito</Label>
-                  <Select
+                  <OptionSelect
                     value={form.tipoObito}
-                    onValueChange={(v) => updateField('tipoObito', (v ?? 'nao_fetal') as TipoObito)}
-                  >
-                    <SelectTrigger id="tipo-obito" className="h-9 w-full">
-                      <SelectValue placeholder="Selecione..." />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="nao_fetal">2 — Não fetal</SelectItem>
-                      <SelectItem value="fetal">1 — Fetal</SelectItem>
-                    </SelectContent>
-                  </Select>
+                    options={TIPO_OBITO_OPTIONS}
+                    onChange={(tipoObito) =>
+                      // Age and DNV are disabled for fetal deaths, so a typed value could not be erased.
+                      setForm((prev) => ({
+                        ...prev,
+                        tipoObito,
+                        numeroDnv: tipoObito === 'fetal' ? '' : prev.numeroDnv,
+                        idadeValor: tipoObito === 'fetal' ? '' : prev.idadeValor,
+                      }))
+                    }
+                    id="tipo-obito"
+                  />
                 </div>
 
                 <div className="space-y-1.5">
@@ -370,6 +335,7 @@ export default function App() {
                   <Input
                     id="data-obito"
                     type="date"
+                    max={toLocalIsoDate()}
                     value={form.dataObito}
                     onChange={(e) => updateField('dataObito', e.target.value)}
                     className="h-9"
@@ -389,90 +355,60 @@ export default function App() {
 
                 <div className="space-y-1.5">
                   <Label htmlFor="sexo">Sexo *</Label>
-                  <Select
+                  <OptionSelect
                     value={form.sexo}
-                    onValueChange={(v) => updateField('sexo', (v ?? '') as Sexo)}
-                  >
-                    <SelectTrigger id="sexo" className="h-9 w-full">
-                      <SelectValue placeholder="Selecione..." />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="M">1 — Masculino</SelectItem>
-                      <SelectItem value="F">2 — Feminino</SelectItem>
-                      <SelectItem value="I">0 — Ignorado</SelectItem>
-                    </SelectContent>
-                  </Select>
+                    options={SEXO_OPTIONS}
+                    onChange={(v) => updateField('sexo', v)}
+                    id="sexo"
+                  />
                 </div>
 
                 <div className="space-y-1.5 sm:col-span-2">
                   <Label htmlFor="idade-valor">Idade</Label>
-                  <div className="grid grid-cols-[1fr_130px] gap-2">
+                  <div className="grid grid-cols-[minmax(0,1fr)_130px] gap-2">
                     <Input
                       id="idade-valor"
+                      disabled={form.tipoObito === 'fetal'}
                       type="number"
                       min="0"
                       value={form.idadeValor}
                       onChange={(e) => updateField('idadeValor', e.target.value)}
-                      placeholder="Ex.: 68"
+                      placeholder={form.tipoObito === 'fetal' ? 'Não se aplica a óbito fetal' : 'Ex.: 68'}
                       className="h-9"
                     />
-                    <Select
+                    <OptionSelect
                       value={form.idadeUnidade}
-                      onValueChange={(v) => updateField('idadeUnidade', (v ?? 'anos') as IdadeUnidade)}
-                    >
-                      <SelectTrigger className="h-9 w-full">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="anos">Anos</SelectItem>
-                        <SelectItem value="meses">Meses</SelectItem>
-                        <SelectItem value="dias">Dias</SelectItem>
-                        <SelectItem value="horas">Horas</SelectItem>
-                        <SelectItem value="minutos">Minutos</SelectItem>
-                      </SelectContent>
-                    </Select>
+                      options={IDADE_UNIDADE_OPTIONS}
+                      onChange={(v) => updateField('idadeUnidade', v)}
+                      aria-label="Unidade da idade"
+                    />
                   </div>
                 </div>
 
                 <div className="space-y-1.5 sm:col-span-2">
                   <Label htmlFor="local-ocor">Local de ocorrência</Label>
-                  <Select
+                  <OptionSelect
                     value={form.localOcorrencia}
-                    onValueChange={(v) => updateField('localOcorrencia', (v ?? '1') as LocalOcorrencia)}
-                  >
-                    <SelectTrigger id="local-ocor" className="h-9 w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="1">1 — Hospital</SelectItem>
-                      <SelectItem value="2">2 — Outro estabelecimento de saúde</SelectItem>
-                      <SelectItem value="3">3 — Domicílio</SelectItem>
-                      <SelectItem value="4">4 — Via pública</SelectItem>
-                      <SelectItem value="5">5 — Outros</SelectItem>
-                      <SelectItem value="6">6 — Aldeia indígena</SelectItem>
-                      <SelectItem value="9">9 — Ignorado</SelectItem>
-                    </SelectContent>
-                  </Select>
+                    options={LOCAL_OCORRENCIA_OPTIONS}
+                    onChange={(v) => updateField('localOcorrencia', v)}
+                    id="local-ocor"
+                  />
                 </div>
 
                 <div className="space-y-1.5 sm:col-span-2">
                   <Label htmlFor="mun-ocor">UF e Município de ocorrência *</Label>
                   <div className="flex gap-2">
-                    <Select
+                    <OptionSelect
                       value={form.ufOcorrencia}
-                      onValueChange={(v) => updateField('ufOcorrencia', v ?? 'PA')}
-                    >
-                      <SelectTrigger className="h-9 w-20 shrink-0">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {BRAZIL_UFS.map((uf) => (
-                          <SelectItem key={uf} value={uf}>
-                            {uf}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                      options={UF_OPTIONS}
+                      onChange={(v) =>
+                        setForm((prev) =>
+                          v === prev.ufOcorrencia ? prev : { ...prev, ufOcorrencia: v, municipioOcorrencia: '', codMunOcorrencia: '' },
+                        )
+                      }
+                      aria-label="UF de ocorrência"
+                      className="w-20 shrink-0"
+                    />
                     <MunicipioCombobox
                       id="mun-ocor"
                       value={form.municipioOcorrencia}
@@ -482,7 +418,7 @@ export default function App() {
                         setForm((prev) => ({
                           ...prev,
                           municipioOcorrencia: nome,
-                          codMunOcorrencia: id || prev.codMunOcorrencia,
+                          codMunOcorrencia: id,
                         }))
                       }
                     />
@@ -517,21 +453,17 @@ export default function App() {
                     )}
                   </div>
                   <div className="flex gap-2">
-                    <Select
+                    <OptionSelect
                       value={form.ufResidencia}
-                      onValueChange={(v) => updateField('ufResidencia', v ?? 'PA')}
-                    >
-                      <SelectTrigger className="h-9 w-20 shrink-0">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {BRAZIL_UFS.map((uf) => (
-                          <SelectItem key={uf} value={uf}>
-                            {uf}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                      options={UF_OPTIONS}
+                      onChange={(v) =>
+                        setForm((prev) =>
+                          v === prev.ufResidencia ? prev : { ...prev, ufResidencia: v, municipioResidencia: '', codMunResidencia: '' },
+                        )
+                      }
+                      aria-label="UF de residência"
+                      className="w-20 shrink-0"
+                    />
                     <MunicipioCombobox
                       id="mun-res"
                       value={form.municipioResidencia}
@@ -541,7 +473,7 @@ export default function App() {
                         setForm((prev) => ({
                           ...prev,
                           municipioResidencia: nome,
-                          codMunResidencia: id || prev.codMunResidencia,
+                          codMunResidencia: id,
                         }))
                       }
                     />
@@ -567,7 +499,7 @@ export default function App() {
                     Exibido automaticamente para óbito fetal ou menor de 1 ano (Campos 31–36 do Manual MS 2022).
                   </CardDescription>
                 </CardHeader>
-                <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   <div className="space-y-1.5">
                     <Label htmlFor="gest-sem">[31] Semanas de gestação</Label>
                     <Input
@@ -583,53 +515,30 @@ export default function App() {
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="tipo-grav">[32] Tipo de gravidez</Label>
-                    <Select
+                    <OptionSelect
                       value={form.tipoGravidez}
-                      onValueChange={(v) => updateField('tipoGravidez', (v ?? '') as TipoGravidez)}
-                    >
-                      <SelectTrigger id="tipo-grav" className="h-9 w-full">
-                        <SelectValue placeholder="Selecione..." />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="1">1 — Única</SelectItem>
-                        <SelectItem value="2">2 — Dupla</SelectItem>
-                        <SelectItem value="3">3 — Tripla ou mais</SelectItem>
-                        <SelectItem value="9">9 — Ignorado</SelectItem>
-                      </SelectContent>
-                    </Select>
+                      options={TIPO_GRAVIDEZ_OPTIONS}
+                      onChange={(v) => updateField('tipoGravidez', v)}
+                      id="tipo-grav"
+                    />
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="tipo-parto">[33] Tipo de parto</Label>
-                    <Select
+                    <OptionSelect
                       value={form.tipoParto}
-                      onValueChange={(v) => updateField('tipoParto', (v ?? '') as TipoParto)}
-                    >
-                      <SelectTrigger id="tipo-parto" className="h-9 w-full">
-                        <SelectValue placeholder="Selecione..." />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="1">1 — Vaginal</SelectItem>
-                        <SelectItem value="2">2 — Cesáreo</SelectItem>
-                        <SelectItem value="9">9 — Ignorado</SelectItem>
-                      </SelectContent>
-                    </Select>
+                      options={TIPO_PARTO_OPTIONS}
+                      onChange={(v) => updateField('tipoParto', v)}
+                      id="tipo-parto"
+                    />
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="morte-parto">[34] Morte em relação ao parto</Label>
-                    <Select
+                    <OptionSelect
                       value={form.morteRelacaoParto}
-                      onValueChange={(v) => updateField('morteRelacaoParto', (v ?? '') as MorteRelacaoParto)}
-                    >
-                      <SelectTrigger id="morte-parto" className="h-9 w-full">
-                        <SelectValue placeholder="Selecione..." />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="1">1 — Antes</SelectItem>
-                        <SelectItem value="2">2 — Durante</SelectItem>
-                        <SelectItem value="3">3 — Depois</SelectItem>
-                        <SelectItem value="9">9 — Ignorado</SelectItem>
-                      </SelectContent>
-                    </Select>
+                      options={MORTE_PARTO_OPTIONS}
+                      onChange={(v) => updateField('morteRelacaoParto', v)}
+                      id="morte-parto"
+                    />
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="peso-gramas">[35] Peso ao nascer (g)</Label>
@@ -678,7 +587,7 @@ export default function App() {
                   </CardDescription>
                 </div>
 
-                <Tabs value={mode} onValueChange={(v) => setMode(v as 'direto' | 'guiado')}>
+                <Tabs value={mode} onValueChange={(v) => changeMode(v as 'direto' | 'guiado')}>
                   <TabsList>
                     <TabsTrigger value="direto">Ordem DO (a → d)</TabsTrigger>
                     <TabsTrigger value="guiado">Modo Guiado</TabsTrigger>
@@ -688,64 +597,42 @@ export default function App() {
 
               <CardContent className="space-y-4">
                 <Card size="sm" className="bg-muted/40">
-                  <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                     {summary.adaptive.showMif && (
                       <div className="space-y-1.5 sm:col-span-2 lg:col-span-3">
                         <Label htmlFor="campo-37">
                           [37] A morte ocorreu em relação à gestação? (MIF 10–49 anos) *
                         </Label>
-                        <Select
+                        <OptionSelect
                           value={form.campo37Mif}
-                          onValueChange={(v) => updateField('campo37Mif', (v ?? '') as Campo37Mif)}
-                        >
-                          <SelectTrigger id="campo-37" className="h-9 w-full bg-background">
-                            <SelectValue placeholder="Selecione..." />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="1">1 — Na gravidez</SelectItem>
-                            <SelectItem value="2">2 — No parto</SelectItem>
-                            <SelectItem value="3">3 — No abortamento</SelectItem>
-                            <SelectItem value="4">4 — Até 42 dias após o término da gestação</SelectItem>
-                            <SelectItem value="5">5 — De 43 dias a 1 ano após o término da gestação</SelectItem>
-                            <SelectItem value="8">8 — Não ocorreu nesses períodos</SelectItem>
-                            <SelectItem value="9">9 — Ignorado</SelectItem>
-                          </SelectContent>
-                        </Select>
+                          options={CAMPO37_OPTIONS}
+                          onChange={(v) => updateField('campo37Mif', v)}
+                          id="campo-37"
+                          className="bg-background"
+                        />
                       </div>
                     )}
 
                     <div className="space-y-1.5">
                       <Label htmlFor="campo-38">[38] Assistência médica?</Label>
-                      <Select
+                      <OptionSelect
                         value={form.assistenciaMedica}
-                        onValueChange={(v) => updateField('assistenciaMedica', (v ?? '') as SimNaoIgnorado)}
-                      >
-                        <SelectTrigger id="campo-38" className="h-9 w-full bg-background">
-                          <SelectValue placeholder="Selecione..." />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="1">1 — Sim</SelectItem>
-                          <SelectItem value="2">2 — Não</SelectItem>
-                          <SelectItem value="9">9 — Ignorado</SelectItem>
-                        </SelectContent>
-                      </Select>
+                        options={SIM_NAO_OPTIONS}
+                        onChange={(v) => updateField('assistenciaMedica', v)}
+                        id="campo-38"
+                        className="bg-background"
+                      />
                     </div>
 
                     <div className="space-y-1.5">
                       <Label htmlFor="campo-39">[39] Confirmado por necrópsia?</Label>
-                      <Select
+                      <OptionSelect
                         value={form.necropsia}
-                        onValueChange={(v) => updateField('necropsia', (v ?? '') as SimNaoIgnorado)}
-                      >
-                        <SelectTrigger id="campo-39" className="h-9 w-full bg-background">
-                          <SelectValue placeholder="Selecione..." />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="1">1 — Sim</SelectItem>
-                          <SelectItem value="2">2 — Não</SelectItem>
-                          <SelectItem value="9">9 — Ignorado</SelectItem>
-                        </SelectContent>
-                      </Select>
+                        options={SIM_NAO_OPTIONS}
+                        onChange={(v) => updateField('necropsia', v)}
+                        id="campo-39"
+                        className="bg-background"
+                      />
                       <p className="text-[11px] text-muted-foreground">
                         Autópsia verbal não conta como necrópsia.
                       </p>
@@ -759,7 +646,7 @@ export default function App() {
                           updateField('circunstanciaTipo', v as DoFormState['circunstanciaTipo'])
                         }
                       >
-                        <TabsList className="w-full">
+                        <TabsList className="w-full" aria-label="Natureza do óbito">
                           <TabsTrigger value="natural" className="flex-1">
                             Natural
                           </TabsTrigger>
@@ -773,24 +660,47 @@ export default function App() {
                 </Card>
 
                 <div className="space-y-3">
-                  {lineMeta.map((meta) => (
-                    <CidAutocomplete
-                      key={meta.key}
-                      id={`parte-i-${meta.key}`}
-                      label={meta.label}
-                      sublabel={meta.sublabel}
-                      value={form.parteI[meta.key]}
-                      onChange={(next) =>
-                        setForm((prev) => ({
-                          ...prev,
-                          parteI: { ...prev.parteI, [meta.key]: next },
-                        }))
-                      }
-                      index={cidIndex}
-                      sexo={form.sexo}
-                      isUnderlying={summary.underlyingCause.line === meta.key}
-                    />
-                  ))}
+                  {mode === 'direto'
+                    ? DIRECT_LINE_META.map((meta) => (
+                        <CidAutocomplete
+                          key={meta.key}
+                          id={`parte-i-${meta.key}`}
+                          label={meta.label}
+                          sublabel={meta.sublabel}
+                          value={form.parteI[meta.key]}
+                          onChange={(next) =>
+                            setForm((prev) => ({
+                              ...prev,
+                              parteI: { ...prev.parteI, [meta.key]: next },
+                            }))
+                          }
+                          index={cidIndex}
+                          sexo={form.sexo}
+                          isUnderlying={summary.underlyingCause.line === meta.key}
+                        />
+                      ))
+                    : guidedSlots.map((slot, idx) => {
+                        const line = idx < events.length ? DIRECT_LINE_META[events.length - 1 - idx].key : null;
+                        return (
+                          <CidAutocomplete
+                            key={`guided-${idx}`}
+                            id={`parte-i-guiado-${idx}`}
+                            label={GUIDED_QUESTIONS[idx]}
+                            sublabel={line ? `Vai para a linha (${line})` : 'Deixe em branco se não houver'}
+                            value={slot}
+                            onChange={(next) =>
+                              setForm((prev) => {
+                                const chain = toChronological(prev.parteI);
+                                chain[idx] = next;
+                                return { ...prev, parteI: fromChronological(chain) };
+                              })
+                            }
+                            index={cidIndex}
+                            sexo={form.sexo}
+                            isUnderlying={line !== null && summary.underlyingCause.line === line}
+                          />
+                        );
+                      })}
                 </div>
 
                 <Separator />
@@ -857,77 +767,42 @@ export default function App() {
                     Exibido automaticamente por causa não natural ou CID dos capítulos S, T, V, W, X ou Y (Campos 48–51).
                   </CardDescription>
                 </CardHeader>
-                <CardContent className="grid gap-4 sm:grid-cols-2">
+                <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div className="space-y-1.5">
                     <Label htmlFor="campo-48">[48] Tipo / Circunstância provável *</Label>
-                    <Select
+                    <OptionSelect
                       value={form.circObito}
-                      onValueChange={(v) => updateField('circObito', (v ?? '') as CircunstanciaObito)}
-                    >
-                      <SelectTrigger id="campo-48" className="h-9 w-full">
-                        <SelectValue placeholder="Selecione..." />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="1">1 — Acidente</SelectItem>
-                        <SelectItem value="2">2 — Suicídio</SelectItem>
-                        <SelectItem value="3">3 — Homicídio</SelectItem>
-                        <SelectItem value="4">4 — Outros</SelectItem>
-                        <SelectItem value="9">9 — Ignorado</SelectItem>
-                      </SelectContent>
-                    </Select>
+                      options={CIRCUNSTANCIA_OPTIONS}
+                      onChange={(v) => updateField('circObito', v)}
+                      id="campo-48"
+                    />
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="campo-49">[49] Acidente de trabalho?</Label>
-                    <Select
+                    <OptionSelect
                       value={form.acidenteTrabalho}
-                      onValueChange={(v) => updateField('acidenteTrabalho', (v ?? '') as SimNaoIgnorado)}
-                    >
-                      <SelectTrigger id="campo-49" className="h-9 w-full">
-                        <SelectValue placeholder="Selecione..." />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="1">1 — Sim</SelectItem>
-                        <SelectItem value="2">2 — Não</SelectItem>
-                        <SelectItem value="9">9 — Ignorado</SelectItem>
-                      </SelectContent>
-                    </Select>
+                      options={SIM_NAO_OPTIONS}
+                      onChange={(v) => updateField('acidenteTrabalho', v)}
+                      id="campo-49"
+                    />
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="campo-50">[50] Fonte da informação</Label>
-                    <Select
+                    <OptionSelect
                       value={form.fonteInfo}
-                      onValueChange={(v) => updateField('fonteInfo', (v ?? '') as FonteInfo)}
-                    >
-                      <SelectTrigger id="campo-50" className="h-9 w-full">
-                        <SelectValue placeholder="Selecione..." />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="1">1 — Ocorrência policial</SelectItem>
-                        <SelectItem value="2">2 — Hospital</SelectItem>
-                        <SelectItem value="3">3 — Família</SelectItem>
-                        <SelectItem value="4">4 — Outra</SelectItem>
-                        <SelectItem value="9">9 — Ignorado</SelectItem>
-                      </SelectContent>
-                    </Select>
+                      options={FONTE_OPTIONS}
+                      onChange={(v) => updateField('fonteInfo', v)}
+                      id="campo-50"
+                    />
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="campo-51-local">[51] Tipo de local do evento</Label>
-                    <Select
+                    <OptionSelect
                       value={form.localAcidente}
-                      onValueChange={(v) => updateField('localAcidente', (v ?? '') as LocalAcidente)}
-                    >
-                      <SelectTrigger id="campo-51-local" className="h-9 w-full">
-                        <SelectValue placeholder="Selecione..." />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="1">1 — Via pública</SelectItem>
-                        <SelectItem value="2">2 — Endereço de residência</SelectItem>
-                        <SelectItem value="3">3 — Outro domicílio</SelectItem>
-                        <SelectItem value="4">4 — Estabelecimento comercial</SelectItem>
-                        <SelectItem value="5">5 — Outros</SelectItem>
-                        <SelectItem value="9">9 — Ignorado</SelectItem>
-                      </SelectContent>
-                    </Select>
+                      options={LOCAL_ACIDENTE_OPTIONS}
+                      onChange={(v) => updateField('localAcidente', v)}
+                      id="campo-51-local"
+                    />
                   </div>
                   <div className="space-y-1.5 sm:col-span-2">
                     <Label htmlFor="campo-51-desc">[51] Descrição sumária do evento</Label>
@@ -945,7 +820,7 @@ export default function App() {
           </div>
 
           {/* Right Sticky Quality Panel */}
-          <aside className="lg:sticky lg:top-20 lg:self-start">
+          <aside className="min-w-0 lg:sticky lg:top-20 lg:self-start">
             <Card>
               <CardHeader>
                 <div className="flex items-baseline justify-between gap-2">

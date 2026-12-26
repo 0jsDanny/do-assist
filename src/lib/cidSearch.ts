@@ -16,6 +16,14 @@ export function normalizeText(value: string): string {
  */
 export const CLINICAL_SYNONYMS: Record<string, string[]> = {
   // Cardiovascular
+  'acidente vascular cerebral': ['acidente vascular cerebral', 'i64', 'i63', 'i61'],
+  'acidente vascular cerebral isquemico': ['infarto cerebral', 'i63'],
+  'acidente vascular cerebral hemorragico': ['hemorragia intracerebral', 'i61'],
+  'avc isquemico': ['infarto cerebral', 'i63'],
+  'ave isquemico': ['infarto cerebral', 'i63'],
+  'avc hemorragico': ['hemorragia intracerebral', 'i61'],
+  'ave hemorragico': ['hemorragia intracerebral', 'i61'],
+  'infarto cerebral': ['infarto cerebral', 'i63'],
   aaa: ['aneurisma da aorta abdominal', 'i71.3', 'i71.4'],
   ait: ['ataque isquemico transitorio', 'g45'],
   avc: ['acidente vascular cerebral', 'i64', 'i63', 'i61'],
@@ -46,6 +54,7 @@ export const CLINICAL_SYNONYMS: Record<string, string[]> = {
   dpoc: ['doenca pulmonar obstrutiva cronica', 'j44'],
   eap: ['edema pulmonar', 'j81'],
   'edema agudo': ['edema pulmonar', 'j81'],
+  'edema agudo de pulmao': ['edema pulmonar', 'j81'],
   enfisema: ['enfisema', 'j43', 'j44'],
   pac: ['pneumonia', 'j18', 'j15'],
   pav: ['pneumonia', 'j18', 'j15'],
@@ -79,6 +88,12 @@ export const CLINICAL_SYNONYMS: Record<string, string[]> = {
   dm2: ['diabetes mellitus nao insulino', 'e11'],
   dmnid: ['diabetes mellitus nao insulino', 'e11'],
   diabetes: ['diabetes mellitus', 'e11', 'e14'],
+  'diabetes tipo 1': ['diabetes mellitus insulino', 'e10'],
+  'diabetes tipo 2': ['diabetes mellitus nao insulino', 'e11'],
+  'diabetes mellitus tipo 1': ['diabetes mellitus insulino', 'e10'],
+  'diabetes mellitus tipo 2': ['diabetes mellitus nao insulino', 'e11'],
+  'dm tipo 1': ['diabetes mellitus insulino', 'e10'],
+  'dm tipo 2': ['diabetes mellitus nao insulino', 'e11'],
   drc: ['doenca renal cronica', 'insuficiencia renal cronica', 'n18'],
   gnda: ['sindrome nefritica aguda', 'n00'],
   ira: ['insuficiencia renal aguda', 'n17'],
@@ -134,23 +149,101 @@ export const CLINICAL_SYNONYMS: Record<string, string[]> = {
   trm: ['traumatismo da medula espinal', 's14', 's24', 's34'],
 };
 
+const STOPWORDS = new Set(['de', 'do', 'da', 'dos', 'das']);
+
+/** Splits into words without "de/do/da", unless that is all there is (still typing). */
+function toWords(normalized: string): string[] {
+  const words = normalized.split(' ').filter(Boolean);
+  const meaningful = words.filter((w) => !STOPWORDS.has(w));
+  return meaningful.length > 0 ? meaningful : words;
+}
+
+/** So "pulmão" finds "pulmões", "rim" finds "rins" and "renal" finds "renais". */
+function singular(word: string): string {
+  if (word.length < 4) return word;
+  return word.replace(/(oes|aes)$/, 'ao').replace(/ais$/, 'al').replace(/ns$/, 'm');
+}
+
+/** A piece of the query: a literal word, or a clinical term/acronym with its targets. */
+interface Concept {
+  term: string;
+  codes: string[];
+  phrases: string[];
+  isSynonym: boolean;
+}
+
+const SYNONYM_CONCEPTS = Object.entries(CLINICAL_SYNONYMS)
+  .map(([key, targets]) => {
+    const codes: string[] = [];
+    const phrases: string[] = [];
+    for (const target of targets) {
+      if (/^[a-z]\d{0,2}(\.\d)?$/.test(target)) codes.push(target.replace(/\./g, ''));
+      else phrases.push(toWords(normalizeText(target)).join(' '));
+    }
+    const words = toWords(normalizeText(key));
+    return { words, concept: { term: words.join(' '), codes, phrases, isSynonym: true } };
+  })
+  .sort((a, b) => b.words.length - a.words.length);
+
+/** Longest synonym key wins, so "infarto cerebral" is not read as "infarto" (IAM). */
+function parseConcepts(words: string[]): Concept[] {
+  const concepts: Concept[] = [];
+  for (let i = 0; i < words.length; ) {
+    const match = SYNONYM_CONCEPTS.find((s) => s.words.every((w, j) => words[i + j] === w));
+    if (match) {
+      concepts.push(match.concept);
+      i += match.words.length;
+    } else {
+      concepts.push({ term: words[i], codes: [], phrases: [], isSynonym: false });
+      i += 1;
+    }
+  }
+  return concepts;
+}
+
 export interface IndexedCidEntry {
   entry: CidEntry;
   codeNorm: string;
   codeCompact: string;
-  descNorm: string;
+  /** Description without stopwords, as written and in the singular. */
+  desc: string;
+  descSingular: string;
+  /** Both forms, space-padded for word-boundary matching. */
+  haystack: string;
 }
 
 export function buildCidIndex(entries: CidEntry[]): IndexedCidEntry[] {
   return entries.map((entry) => {
     const codeNorm = normalizeText(entry.c);
+    const words = toWords(normalizeText(entry.d).replace(/\./g, ' '));
+    const desc = words.join(' ');
+    const descSingular = words.map(singular).join(' ');
     return {
       entry,
       codeNorm,
       codeCompact: codeNorm.replace(/\./g, ''),
-      descNorm: normalizeText(entry.d),
+      desc,
+      descSingular,
+      haystack: ` ${desc} | ${descSingular} `,
     };
   });
+}
+
+function hasLiteral(item: IndexedCidEntry, { term, isSynonym }: Concept): boolean {
+  return [term, singular(term)].some((t) => {
+    // Acronyms must be whole words ("ca" is not "causa"), as must single letters ("hepatite b").
+    if (isSynonym || t.length === 1) return item.haystack.includes(` ${t} `);
+    if (t.length <= 3) return item.haystack.includes(` ${t}`);
+    return item.haystack.includes(t);
+  });
+}
+
+function scoreSynonym(item: IndexedCidEntry, concept: Concept): number {
+  let score = 0;
+  const prefix = concept.codes.find((code) => item.codeCompact.startsWith(code));
+  if (prefix) score += item.codeCompact === prefix ? 540 : 430;
+  if (concept.phrases.some((phrase) => item.haystack.includes(phrase))) score += 360;
+  return score;
 }
 
 export interface CidSearchOptions {
@@ -168,32 +261,24 @@ export function searchCid10(
   if (!qNorm) return [];
 
   const qCompact = qNorm.replace(/\./g, '');
-  const tokens = qNorm.split(' ').filter(Boolean);
+  const words = toWords(qNorm);
+  const q = words.join(' ');
+  const qSingular = words.map(singular).join(' ');
+  const concepts = parseConcepts(words);
+  const synonymCount = concepts.filter((c) => c.isSynonym).length;
+  const looksLikeCode = /^[a-z]\d{1,3}(\.?\d)?$/.test(qNorm);
+
   const indexed: IndexedCidEntry[] =
     entries.length > 0 && 'entry' in entries[0]
       ? (entries as IndexedCidEntry[])
       : buildCidIndex(entries as CidEntry[]);
 
-  const synPhrases: string[] = [];
-  const synCodePrefixes: string[] = [];
-  const directSyns = CLINICAL_SYNONYMS[qNorm];
-  const allMatchedKeys = directSyns ? [qNorm] : Object.keys(CLINICAL_SYNONYMS).filter((k) => tokens.includes(k));
-
-  for (const key of allMatchedKeys) {
-    for (const target of CLINICAL_SYNONYMS[key]) {
-      if (/^[a-z]\d{0,2}(\.\d)?$/.test(target)) {
-        synCodePrefixes.push(target.replace(/\./g, ''));
-      } else {
-        synPhrases.push(normalizeText(target));
-      }
-    }
-  }
-
-  const scored: Array<{ entry: CidEntry; score: number }> = [];
-  const looksLikeCode = /^[a-z]\d{1,3}(\.?\d)?$/.test(qNorm);
+  const scored: Array<{ item: IndexedCidEntry; score: number; synonyms: number; literals: number }> = [];
 
   for (const item of indexed) {
     let score = 0;
+    let synonyms = 0;
+    let literals = 0;
 
     if (item.codeNorm === qNorm || item.codeCompact === qCompact) {
       score += 1000;
@@ -201,43 +286,37 @@ export function searchCid10(
       score += 700 - (item.codeCompact.length - qCompact.length) * 15;
     }
 
-    if (synCodePrefixes.length > 0) {
-      for (const prefix of synCodePrefixes) {
-        if (item.codeCompact === prefix) {
-          score += 540;
-          break;
-        }
-        if (item.codeCompact.startsWith(prefix)) {
-          score += 430;
-          break;
-        }
+    for (const concept of concepts) {
+      if (concept.isSynonym) {
+        const synonymScore = scoreSynonym(item, concept);
+        score += synonymScore;
+        if (synonymScore > 0 || hasLiteral(item, concept)) synonyms += 1;
+      } else if (
+        hasLiteral(item, concept) ||
+        (/[a-z]\d/.test(concept.term) && item.codeCompact.includes(concept.term.replace(/\./g, '')))
+      ) {
+        literals += 1;
       }
     }
 
-    if (synPhrases.length > 0) {
-      for (const phrase of synPhrases) {
-        if (item.descNorm.includes(phrase)) {
-          score += 360;
-          break;
-        }
-      }
-    }
-
-    if (item.descNorm === qNorm) {
+    const allPresent = synonyms + literals === concepts.length;
+    if (item.desc === q || item.descSingular === qSingular) {
       score += 600;
-    } else if (item.descNorm.startsWith(qNorm)) {
-      score += 300;
-    } else if (tokens.every((t) => item.descNorm.includes(t) || item.codeCompact.includes(t.replace(/\./g, '')))) {
-      score += 180 + tokens.length * 25;
-      if (tokens.length > 1 && item.descNorm.includes(qNorm)) {
+    } else if (item.desc.startsWith(q) || item.descSingular.startsWith(qSingular)) {
+      score += 300 + (concepts.length - 1) * 75;
+    } else if (allPresent) {
+      score += 180 + concepts.length * 25;
+      if (concepts.length > 1 && (item.desc.includes(q) || item.descSingular.includes(qSingular))) {
         score += 100;
       }
     }
 
-    if (score === 0) continue;
+    // With no clinical term to anchor on, every typed word has to match.
+    const relevant = synonymCount > 0 ? synonyms > 0 : allPresent;
+    if (score === 0 || (!relevant && !looksLikeCode)) continue;
 
     // Favor non-deprecated codes and codes valid as underlying cause
-    if (!item.entry.dep) {
+    if (item.entry.dep === undefined) {
       score += 20;
     } else {
       score -= 80;
@@ -255,13 +334,20 @@ export function searchCid10(
       score -= 120;
     }
 
-    scored.push({ entry: item.entry, score });
+    scored.push({ item, score, synonyms, literals });
   }
 
-  scored.sort((a, b) => {
-    if (b.score !== a.score) return b.score - a.score;
-    return a.entry.c.localeCompare(b.entry.c);
-  });
+  // On ties, text searches put the generic "não especificado" entries first, shortest first.
+  const tieRank = (item: IndexedCidEntry) =>
+    !looksLikeCode && item.desc.includes('nao especificad') ? item.desc.length : Number.MAX_SAFE_INTEGER;
+  scored.sort(
+    (a, b) =>
+      b.synonyms - a.synonyms ||
+      b.literals - a.literals ||
+      b.score - a.score ||
+      tieRank(a.item) - tieRank(b.item) ||
+      a.item.entry.c.localeCompare(b.item.entry.c),
+  );
 
-  return scored.slice(0, limit).map((s) => s.entry);
+  return scored.slice(0, limit).map((s) => s.item.entry);
 }
