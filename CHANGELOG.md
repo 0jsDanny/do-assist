@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- The printed mirror was redone as a compact form with numbered boxes, dates as DD/MM/AAAA, SIM and IBGE codes only in coder mode, and no browser header or footer.
 - Changing the UF now clears the municipality and its IBGE code; free-typed names no longer keep a previous code.
 - CID-10 search: acronyms combined with a qualifier (`ca de pulmao`, `infarto cerebral`, `avc isquemico`) now rank the matching codes first, with plural-insensitive matching.
 - JSON export omits values left over in hidden blocks (Campo 37, Bloco IV, Bloco VII).

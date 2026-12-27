@@ -29,7 +29,8 @@
   }
   @page {
     size: A4 portrait;
-    margin: 12mm;
+    /* The margins are padding on the sheet itself (PrintMirror). */
+    margin: 0;
   }
 }
 
