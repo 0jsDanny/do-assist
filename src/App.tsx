@@ -434,7 +434,11 @@ export default function App() {
 
                 <div className="space-y-1.5 sm:col-span-2">
                   <div className="flex items-center justify-between gap-2">
-                    <Label htmlFor="mun-res">UF e Município de residência</Label>
+                    <Label htmlFor="mun-res">
+                      {form.tipoObito === 'fetal'
+                        ? 'UF e Município de residência (da mãe)'
+                        : 'UF e Município de residência'}
+                    </Label>
                     {form.municipioOcorrencia && (
                       <Button
                         type="button"
@@ -503,15 +507,26 @@ export default function App() {
                 </CardHeader>
                 <CardContent className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                   <div className="space-y-1.5">
-                    <Label htmlFor="gest-sem">[31] Semanas de gestação</Label>
+                    <div className="flex items-center justify-between gap-2">
+                      <Label htmlFor="gest-sem">[31] Semanas de gestação</Label>
+                      <Button
+                        type="button"
+                        variant="link"
+                        size="xs"
+                        className="h-auto p-0 text-xs"
+                        onClick={() => updateField('gestacaoSemanas', '99')}
+                      >
+                        Ignorado (99)
+                      </Button>
+                    </div>
                     <Input
                       id="gest-sem"
                       type="number"
                       min="1"
-                      max="45"
+                      max="99"
                       value={form.gestacaoSemanas}
                       onChange={(e) => updateField('gestacaoSemanas', e.target.value)}
-                      placeholder="Ex.: 38"
+                      placeholder="Ex.: 38 (ou 99 se ignorado)"
                       className="h-9"
                     />
                   </div>
@@ -797,6 +812,19 @@ export default function App() {
                       id="campo-50"
                     />
                   </div>
+                  {form.fonteInfo === '1' && (
+                    <div className="space-y-1.5 sm:col-span-2">
+                      <Label htmlFor="campo-50-bo">[50] Nº da ocorrência policial</Label>
+                      <Input
+                        id="campo-50-bo"
+                        type="text"
+                        value={form.numeroOcorrenciaPolicial}
+                        onChange={(e) => updateField('numeroOcorrenciaPolicial', e.target.value)}
+                        placeholder="Ex.: 2026/001234-5"
+                        className="h-9"
+                      />
+                    </div>
+                  )}
                   <div className="space-y-1.5">
                     <Label htmlFor="campo-51-local">[51] Tipo de local do evento</Label>
                     <OptionSelect

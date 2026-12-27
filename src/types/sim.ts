@@ -80,6 +80,7 @@ export interface DoFormState {
   circObito: CircunstanciaObito; // Campo 48
   acidenteTrabalho: SimNaoIgnorado; // Campo 49
   fonteInfo: FonteInfo; // Campo 50
+  numeroOcorrenciaPolicial: string; // Campo 50 (quando fonteInfo === '1')
   localAcidente: LocalAcidente; // Campo 51
   descricaoSumaria: string; // Campo 51
 }
@@ -150,6 +151,7 @@ export interface SimExportRecord {
   CIRCOBITO: string;
   ACIDTRAB: string;
   FONTE: string;
+  OCORRENCIA_POLICIAL?: string;
   LOCALACID: string;
   ESC_SUMARIO: string;
   INTERVALOS: { A: string; B: string; C: string; D: string; II: string[] };

@@ -12,9 +12,9 @@ export const TIPO_OBITO_OPTIONS: Options<'tipoObito'> = {
 };
 
 export const SEXO_OPTIONS: Options<'sexo'> = {
-  M: '1 — Masculino',
-  F: '2 — Feminino',
-  I: '0 — Ignorado',
+  M: 'M — Masculino',
+  F: 'F — Feminino',
+  I: 'I — Ignorado',
 };
 
 export const IDADE_UNIDADE_OPTIONS: Options<'idadeUnidade'> = {

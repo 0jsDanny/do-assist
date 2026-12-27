@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CidEntry, DoFormState } from '../../types/sim';
 import { buildCidIndex, searchCid10 } from '../cidSearch';
 import { buildSimJson, formatSimDate, formatSimIdade } from '../simExport';
+import { SEXO_OPTIONS } from '../options';
 import { findIncompleteTerms, getAdaptiveBlocks, isPresumptiveMaternalCid, validateDoForm } from '../simRules';
 
 const SAMPLE_CID: CidEntry[] = [
@@ -60,6 +61,7 @@ function makeEmptyForm(overrides: Partial<DoFormState> = {}): DoFormState {
     circObito: '',
     acidenteTrabalho: '',
     fonteInfo: '',
+    numeroOcorrenciaPolicial: '',
     localAcidente: '',
     descricaoSumaria: '',
     ...overrides,
@@ -233,5 +235,43 @@ describe('simExport', () => {
 
     const mif = buildSimJson(makeEmptyForm({ sexo: 'F', idadeValor: '30', campo37Mif: '8' }), 100);
     expect(mif.TPMORTEOCO).toBe('8');
+  });
+
+  it('uses M/F/I labels in UI while exporting 1/2/0 to SIM JSON', () => {
+    expect(SEXO_OPTIONS.M).toMatch(/^M /);
+    expect(SEXO_OPTIONS.F).toMatch(/^F /);
+    expect(SEXO_OPTIONS.I).toMatch(/^I /);
+    expect(buildSimJson(makeEmptyForm({ sexo: 'M' }), 100).SEXO).toBe('1');
+    expect(buildSimJson(makeEmptyForm({ sexo: 'F' }), 100).SEXO).toBe('2');
+    expect(buildSimJson(makeEmptyForm({ sexo: 'I' }), 100).SEXO).toBe('0');
+  });
+
+  it('accepts gestacaoSemanas=99 (Ignorado) without triggering missing or CFM <20w alerts', () => {
+    const res = validateDoForm(
+      makeEmptyForm({ tipoObito: 'fetal', gestacaoSemanas: '99', pesoGramas: '1200' }),
+      CID_MAP,
+    );
+    expect(res.warnings.some((w) => w.id === 'missing-bloco-iv')).toBe(false);
+    expect(res.infos.some((i) => i.id === 'cfm-fetal-threshold')).toBe(false);
+  });
+
+  it('exports OCORRENCIA_POLICIAL only for external causes with fonteInfo=1', () => {
+    const hidden = buildSimJson(
+      makeEmptyForm({ circunstanciaTipo: 'natural', fonteInfo: '1', numeroOcorrenciaPolicial: 'BO-123' }),
+      100,
+    );
+    expect(hidden.OCORRENCIA_POLICIAL).toBeUndefined();
+
+    const otherSource = buildSimJson(
+      makeEmptyForm({ circunstanciaTipo: 'nao_natural', fonteInfo: '2', numeroOcorrenciaPolicial: 'BO-123' }),
+      100,
+    );
+    expect(otherSource.OCORRENCIA_POLICIAL).toBeUndefined();
+
+    const shown = buildSimJson(
+      makeEmptyForm({ circunstanciaTipo: 'nao_natural', fonteInfo: '1', numeroOcorrenciaPolicial: ' BO-123 ' }),
+      100,
+    );
+    expect(shown.OCORRENCIA_POLICIAL).toBe('BO-123');
   });
 });

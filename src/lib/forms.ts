@@ -37,6 +37,7 @@ export function createInitialForm(): DoFormState {
     circObito: '',
     acidenteTrabalho: '',
     fonteInfo: '',
+    numeroOcorrenciaPolicial: '',
     localAcidente: '',
     descricaoSumaria: '',
   };

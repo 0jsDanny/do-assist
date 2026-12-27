@@ -38,6 +38,7 @@ const form = (overrides: Partial<DoFormState> = {}): DoFormState => ({
   circObito: '',
   acidenteTrabalho: '',
   fonteInfo: '',
+  numeroOcorrenciaPolicial: '',
   localAcidente: '',
   descricaoSumaria: '',
   ...overrides,

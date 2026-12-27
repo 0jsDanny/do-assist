@@ -141,7 +141,7 @@ export function PrintMirror({ form, summary }: PrintMirrorProps) {
 
       <Block title="II e III — Residência e ocorrência">
         <Fields>
-          <Field no="18–19" name="Município de residência" className="col-span-4">
+          <Field no="18–19" name={isFetal ? 'Município de residência (da mãe)' : 'Município de residência'} className="col-span-4">
             {city(form.municipioResidencia, form.ufResidencia, form.codMunResidencia)}
           </Field>
           <Field no="20" name="Local de ocorrência" className="col-span-4">
@@ -157,7 +157,7 @@ export function PrintMirror({ form, summary }: PrintMirrorProps) {
         <Block title="IV — Fetal ou menor de 1 ano">
           <Fields>
             <Field no="31" name="Semanas de gestação" className="col-span-4">
-              {form.gestacaoSemanas || '—'}
+              {form.gestacaoSemanas.trim() === '99' ? '99 — Ignorado' : form.gestacaoSemanas || '—'}
             </Field>
             <Field no="32" name="Tipo de gravidez" className="col-span-4">
               {label(TIPO_GRAVIDEZ_OPTIONS, form.tipoGravidez)}
@@ -266,6 +266,11 @@ export function PrintMirror({ form, summary }: PrintMirrorProps) {
             </Field>
             <Field no="50" name="Fonte da informação" className="col-span-3">
               {label(FONTE_OPTIONS, form.fonteInfo)}
+              {form.fonteInfo === '1' && form.numeroOcorrenciaPolicial.trim() && (
+                <span className="ml-1.5 text-[7pt] font-normal text-neutral-600">
+                  (Nº {form.numeroOcorrenciaPolicial.trim()})
+                </span>
+              )}
             </Field>
             <Field no="51" name="Local do evento" className="col-span-3">
               {label(LOCAL_ACIDENTE_OPTIONS, form.localAcidente)}

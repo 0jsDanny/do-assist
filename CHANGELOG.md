@@ -30,6 +30,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The app opens without internet after the first visit (service worker). A new version waits until you click "Atualizar".
 - Vitest 4.1.12 (development only) closes the `npm audit` advisories in `tinypool` and `@vitest/mocker`.
 - The CID-10 table gained 130 codes from the official 2019 list (e.g. `N18.1`–`N18.5`, which were suggested but missing) and marks 76 more excluded codes.
+- Field 10 (Sex) now displays `M / F / I` as on the physical DO (keeping `1 / 2 / 0` in the SIM JSON export); field 18 labels residence as the mother's in fetal deaths; field 31 accepts `99` (Ignorado); field 50 asks for the police report number when source is `1 — Ocorrência policial`.
+- README now lists the DO fields intentionally omitted for LGPD privacy or scope.
 
 ### Added
 - `INTERVALOS` object in the JSON export with the onset-to-death time of each line.

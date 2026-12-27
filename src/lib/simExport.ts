@@ -99,6 +99,9 @@ export function buildSimJson(form: DoFormState, score: number): SimExportRecord 
     CIRCOBITO: external(form.circObito),
     ACIDTRAB: external(form.acidenteTrabalho),
     FONTE: external(form.fonteInfo),
+    ...(showExternalCauses && form.fonteInfo === '1' && form.numeroOcorrenciaPolicial.trim()
+      ? { OCORRENCIA_POLICIAL: form.numeroOcorrenciaPolicial.trim() }
+      : {}),
     LOCALACID: external(form.localAcidente),
     ESC_SUMARIO: external(form.descricaoSumaria),
     // Onset-to-death times. Not SIM dictionary fields, so kept apart from them.

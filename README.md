@@ -17,7 +17,14 @@ Assistente para preencher e revisar a **Declaração de Óbito (DO / SIM — DAT
 - **Perfis Médico e Codificador:** no perfil Médico, o espelho impresso deixa a coluna CID para o codificador.
 - **Busca CID-10 em português**, com siglas clínicas como `IAM`, `AVC`, `DPOC` e `TEP`.
 - **Alertas durante o preenchimento:** campos obrigatórios, código incompatível com o sexo, data ou idade fora dos limites, causa básica mal definida ou inadequada, incoerências na cadeia causal e códigos excluídos na CID-10 2019.
-- **Saídas:** espelho de conferência para impressão ou PDF e arquivo JSON com nomes de campo do SIM. Os blocos `META_ASSIST` e `INTERVALOS` do JSON são do próprio aplicativo.
+- **Saídas:** espelho de conferência para impressão ou PDF e arquivo JSON com nomes de campo do SIM. Os blocos `META_ASSIST` e `INTERVALOS` e o campo opcional `OCORRENCIA_POLICIAL` do JSON são do próprio aplicativo.
+
+## Campos omitidos propositalmente
+
+O formulário oficial da DO (Manual MS/SVS, 2022) tem 59 campos. Parte deles não entra aqui:
+
+- **Por privacidade (LGPD):** ficam fora todos os campos que identificam pessoas ou endereços completos — `3` (Cartão SUS), `4` (naturalidade), `5–8` (nome, filiação e data de nascimento), `15–17` e `22–24` (logradouro, CEP e bairro), `41–42` e `44–47` (identificação, contato e assinatura do médico), `52` (endereço do acidente ou violência) e os Blocos `VIII` e `IX` (Cartório e localidade sem médico).
+- **Fora do escopo deste rascunho clínico:** `11–14` (raça/cor, situação conjugal, escolaridade e ocupação habitual), `21` (estabelecimento/CNES), `27–30` (dados da mãe no Bloco IV) e `43` (condição do médico atestante).
 
 ## Limitações
 
